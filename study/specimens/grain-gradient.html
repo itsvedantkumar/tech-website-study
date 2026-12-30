@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Relay: red is waiting, blue is answered</title>
+<meta name="description" content="Relay is a shared inbox for small teams. One glance shows what is still waiting and who has it.">
+<meta name="theme-color" content="#0C1446">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='.6' y2='1'%3E%3Cstop offset='.1' stop-color='%231F3FD6'/%3E%3Cstop offset='.8' stop-color='%23FF4B2B'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M9 4h9l-7 24H2zM22 4h8l-7 24h-8z' fill='url(%23g)'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/SchibstedGrotesk-400-900.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:"Schibsted Grotesk";src:url(fonts/SchibstedGrotesk-400-900.woff2) format("woff2");font-weight:400 900;font-display:swap}
+@property --p{syntax:"<number>";inherits:true;initial-value:0}
+:root{
+  --navy:#0C1446;--blue:#2347E8;--red:#D92E16;--hot:#FF4B2B;--peach:#FFD0B0;
+  --page:#FFFFFF;--text:#0D1233;--quiet:#565B78;--line:#E2E4EE;
+  --gutter:clamp(20px,5.3vw,76px);
+  --h1:clamp(2.75rem,1.75rem + 4.1vw,5.25rem);--h2:clamp(2.125rem,1.65rem + 2vw,3.5rem);
+  --lead:clamp(1.0625rem,1rem + .25vw,1.25rem);
+  --out:cubic-bezier(.22,1,.36,1);
+}
+*{box-sizing:border-box;margin:0}
+html{scroll-padding-top:96px;-webkit-text-size-adjust:100%}
+body{font:400 1rem/1.5 "Schibsted Grotesk",sans-serif;color:var(--text);background:var(--page);font-synthesis:none;-webkit-font-smoothing:antialiased;overflow-x:clip}
+h1,h2,h3{font-weight:500;letter-spacing:-.035em;line-height:1.04;text-wrap:balance}
+h1{font-size:var(--h1)}h2{font-size:var(--h2)}
+p{text-wrap:pretty}a{color:inherit}ul{list-style:none;padding:0}button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid currentColor;outline-offset:3px;border-radius:6px}
+.skip{position:fixed;left:16px;top:-60px;z-index:20;background:#fff;color:var(--text);padding:10px 16px;border-radius:8px}
+.skip:focus{top:16px}
+.wrap{max-width:1440px;margin:0 auto;padding:0 var(--gutter)}
+.btn{display:inline-flex;align-items:center;justify-content:center;height:52px;padding:0 24px;border:0;border-radius:26px;background:#fff;color:var(--text);font-weight:600;line-height:1;text-decoration:none;white-space:nowrap;cursor:pointer;transition:background 160ms,scale 100ms}
+.btn:active{scale:.98}
+.btn.small{height:42px;padding:0 18px;font-size:.9375rem}
+.btn.clear{background:rgb(8 12 60 / .3);color:#fff;box-shadow:inset 0 0 0 1px rgb(255 255 255 / .45)}
+@media (hover:hover){.btn:hover{background:#E4E9FF}.btn.clear:hover{background:rgb(8 12 60 / .55)}}
+
+/* the field: canvas over a still of itself, so it is there without scripts */
+.field{position:relative;isolation:isolate;overflow:hidden;color:#fff;background:var(--navy) url(assets/grain-gradient/field.webp) center/cover}
+.field.answered{background-image:url(assets/grain-gradient/field-answered.webp)}
+.field canvas{position:absolute;inset:0;z-index:-1;width:100%;height:100%;opacity:0;transition:opacity 600ms}
+.field canvas.on{opacity:1}
+
+/* navbar */
+.nav{position:absolute;inset:0 0 auto;z-index:10;color:#fff;transition:color 200ms}
+.js .nav{position:fixed}
+.nav::before{content:"";position:absolute;inset:0;z-index:-1;background:rgb(255 255 255 / .94);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line);opacity:0;transition:opacity 200ms}
+.nav.solid{color:var(--text)}.nav.solid::before{opacity:1}
+.nav .wrap{display:flex;align-items:center;gap:36px;height:80px;transition:height 250ms var(--out)}
+.nav.solid .wrap{height:68px}
+.nav .btn{margin-left:auto;transition:background 160ms,color 200ms}
+.nav.solid .btn{background:var(--text);color:#fff}
+.brand{display:inline-flex;align-items:center;gap:10px;font-size:1.375rem;font-weight:700;letter-spacing:-.04em;text-decoration:none}
+.brand svg{display:block;width:26px;height:22px}
+.nav ul{display:flex;gap:28px;margin-left:12px}
+.nav li a{display:flex;align-items:center;height:44px;font-weight:500;font-size:.9375rem;text-decoration:none;background:linear-gradient(currentColor,currentColor) 0 32px/0 1.5px no-repeat;transition:background-size 250ms var(--out)}
+@media (hover:hover){.nav li a:hover{background-size:100% 1.5px}}
+.icon{display:grid;place-items:center;width:44px;height:44px;border:0;background:none;cursor:pointer}
+.nav .menu-btn{display:none;margin:0 -11px 0 -24px}
+#menu{position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;border:0;padding:96px var(--gutter) 32px;color:#fff;background:linear-gradient(170deg,var(--navy) 20%,#1C36B8 58%,#D92E16 105%)}
+#menu li a{display:block;padding:14px 0;font-size:2rem;font-weight:500;letter-spacing:-.03em;text-decoration:none}
+#menu .btn{width:100%;margin-top:28px}
+#menu .close{position:absolute;right:calc(var(--gutter) - 11px);top:14px}
+
+/* first screen */
+.hero{min-height:max(720px,100svh);display:flex;flex-direction:column;align-items:center;padding:clamp(128px,19svh,190px) var(--gutter) 160px;text-align:center}
+.hero h1 span{display:block}
+.hero p{max-width:33rem;margin-top:24px;font-size:var(--lead)}
+.act{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:34px}
+@media (prefers-reduced-motion:no-preference){
+  .hero>*:not(canvas){animation:rise 700ms var(--out) backwards}
+  .hero>p{animation-delay:80ms}.hero>.act{animation-delay:160ms}
+  @keyframes rise{from{opacity:0;translate:0 20px}}
+}
+
+/* six messages, six bars */
+.day{padding-top:136px}
+.day-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:20px 48px;margin-bottom:44px}
+.day-head h2{max-width:15ch}
+.tally{font-size:var(--lead);color:var(--quiet)}
+.bars{position:relative;display:grid;grid-template-columns:repeat(6,1fr);height:560px;border-radius:24px;overflow:hidden;background:var(--navy)}
+.bars::after{content:"";position:absolute;inset:0;pointer-events:none;mix-blend-mode:overlay;opacity:.5;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1.100 -.1'/%3E%3C/filter%3E%3Cfilter id='m'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23m)'/%3E%3C/svg%3E")}
+.bars li{--p:0;position:relative;display:flex;flex-direction:column;align-items:flex-start;padding:26px 20px 24px;color:#fff;transition:--p 1100ms cubic-bezier(.5,0,.15,1);
+  background:
+    linear-gradient(90deg,rgb(4 8 40 / .34),rgb(4 8 40 / 0) 62%,rgb(255 255 255 / .10)),
+    linear-gradient(180deg in oklab,
+      color-mix(in oklab,#0C1446 calc(var(--p)*100%),#8E1608) 0%,
+      color-mix(in oklab,#1B35C0 calc(var(--p)*100%),#D92E16) 46%,
+      color-mix(in oklab,#2F58F5 calc(var(--p)*100%),#FF5A35) 74%,
+      color-mix(in oklab,#9DB4FF calc(var(--p)*100%),#FFD0B0) 104%)}
+.bars li.done{--p:1}
+.bars b{font-weight:600;font-size:1.0625rem;letter-spacing:-.01em}
+.bars span{margin-top:6px;line-height:1.35;font-size:.9375rem}
+.bars em{display:block;margin-top:14px;font-style:normal;font-size:.875rem}
+.bars button{margin-top:auto;height:44px;width:100%;padding:0 10px;border:0;border-radius:22px;background:#fff;color:var(--text);font-weight:600;font-size:.9375rem;cursor:pointer;transition:background 160ms,scale 100ms}
+.bars button:active{scale:.98}
+@media (hover:hover){.bars button:hover{background:#E4E9FF}}
+
+/* one message, three states */
+.one{padding-top:136px}
+.one h2{max-width:16ch;margin:0 auto 16px;text-align:center}
+.one .sub{max-width:31rem;margin:0 auto 44px;text-align:center;font-size:var(--lead);color:var(--quiet)}
+.panel{border-radius:24px;padding:72px 24px;display:flex;flex-direction:column;align-items:center;gap:28px;min-height:640px;justify-content:center}
+.card{width:min(560px,100%);background:#fff;color:var(--text);border-radius:18px;padding:26px 28px 24px;box-shadow:0 30px 70px rgb(12 10 50 / .28)}
+.card header{display:flex;justify-content:space-between;gap:16px;color:var(--quiet);font-size:.9375rem}
+.card h3{font-size:1.5rem;letter-spacing:-.025em;margin:6px 0 12px;line-height:1.2}
+.card .has{display:flex;align-items:center;gap:12px;margin-top:22px;padding-top:18px;border-top:1px solid var(--line);min-height:62px}
+.card .chip{flex:none;width:36px;height:22px;border-radius:4px;background:linear-gradient(105deg,var(--red),var(--hot));transition:background 300ms}
+.card .has strong{font-weight:600}.card .has span{color:var(--quiet)}
+.states{display:flex;gap:4px;padding:5px;border-radius:26px;background:rgb(8 12 50 / .72)}
+.states button{height:42px;padding:0 18px;border:0;border-radius:21px;background:none;color:#fff;font-weight:500;font-size:.9375rem;cursor:pointer;transition:background 200ms,color 200ms}
+.states button[aria-pressed=true]{background:#fff;color:var(--text)}
+
+/* plain words */
+.words{padding-block:136px;display:grid;grid-template-columns:5fr 7fr;gap:48px}
+.words h2{max-width:9ch}
+.words p{font-size:clamp(1.375rem,1.2rem + .75vw,1.875rem);line-height:1.32;letter-spacing:-.02em;color:var(--quiet)}
+.words p+p{margin-top:1.1em}
+.words strong{font-weight:500;color:var(--text)}
+
+.last{border-radius:24px;margin:0 clamp(12px,1.7vw,24px);min-height:620px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:96px 24px}
+.last h2{font-size:var(--h1)}
+.last p{max-width:27rem;margin-top:20px;font-size:var(--lead)}
+footer{padding:48px 0 44px;color:var(--quiet);font-size:.9375rem}
+footer .wrap{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:center}
+footer .brand{color:var(--text)}
+footer ul{display:flex;flex-wrap:wrap;gap:0 26px;margin-left:auto}
+footer li a{display:flex;align-items:center;min-height:44px;text-decoration:none}
+footer li a:hover{color:var(--text)}
+@media (prefers-reduced-motion:reduce){.bars li{transition:none}.nav,.nav *{transition:none}}
+@media (max-width:1100px) and (min-width:900px){.bars{grid-template-columns:repeat(6,1fr)}.bars li{padding-inline:14px}}
+@media (max-width:899px){
+  .nav ul{display:none}.nav .wrap{height:68px;gap:8px}
+  .nav .menu-btn{display:grid;margin:0 -11px 0 0}
+  .hero{padding-top:124px}
+  .day,.one{padding-top:96px}
+  .bars{grid-template-columns:1fr;height:auto}
+  .bars li{display:grid;grid-template-columns:1fr auto;gap:2px 16px;padding:18px 16px 18px 20px;align-items:center;
+    background:
+      linear-gradient(180deg,rgb(4 8 40 / .34),rgb(4 8 40 / .14)),
+      linear-gradient(90deg in oklab,
+        color-mix(in oklab,#0C1446 calc(var(--p)*100%),#8E1608) 0%,
+        color-mix(in oklab,#1B35C0 calc(var(--p)*100%),#D92E16) 62%,
+        color-mix(in oklab,#5C7CFF calc(var(--p)*100%),#FF7A50) 100%)}
+  .bars b,.bars span,.bars em{grid-column:1;margin:0}
+  .bars button{grid-column:2;grid-row:1/4;width:92px;margin:0}
+  .panel{margin:0 calc(var(--gutter)*-1);border-radius:0;padding:56px 16px;min-height:0}
+  .card{padding:22px 20px 18px}
+  .states button{padding:0 14px}
+  .words{grid-template-columns:1fr;gap:28px;padding-block:96px}
+  .last{min-height:540px}
+  footer .wrap{flex-direction:column;align-items:flex-start}footer ul{margin-left:0}
+}
+</style>
+<script>document.documentElement.classList.add('js')</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<header class="nav"><div class="wrap">
+  <a class="brand" href="#main" aria-label="Relay, to the top"><svg viewBox="0 0 26 22" fill="currentColor" aria-hidden="true"><path d="M6.500 0h7L7 22H0zM19 0h7l-6.500 22h-7z"/></svg>Relay</a>
+  <ul>
+    <li><a href="#day">A morning</a></li>
+    <li><a href="#one">One message</a></li>
+    <li><a href="#words">In plain words</a></li>
+  </ul>
+  <a class="btn small" href="#start">Start an inbox</a>
+  <button class="icon menu-btn" popovertarget="menu" aria-label="Open the menu"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 7h18M2 15h18"/></svg></button>
+</div></header>
+<div id="menu" popover>
+  <button class="icon close" popovertarget="menu" popovertargetaction="hide" aria-label="Close the menu"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2"><path d="m4 4 14 14M18 4 4 18"/></svg></button>
+  <ul>
+    <li><a href="#day">A morning</a></li>
+    <li><a href="#one">One message</a></li>
+    <li><a href="#words">In plain words</a></li>
+  </ul>
+  <a class="btn" href="#start">Start an inbox</a>
+</div>
+
+<main id="main">
+  <section class="hero field" data-field data-p=".5" data-k="2.5" data-k-phone="2.7">
+    <h1><span>Red is waiting.</span> <span>Blue is answered.</span></h1>
+    <p>Relay is a shared inbox for small teams. One glance shows everybody what help@ still needs, and who is on it.</p>
+    <div class="act"><a class="btn" href="#start">Start an inbox</a><a class="btn clear" href="#day">Answer a few yourself</a></div>
+  </section>
+
+  <section class="day wrap" id="day">
+    <div class="day-head"><h2>A Tuesday morning at help@</h2><p class="tally" aria-live="polite">4 waiting, 2 answered</p></div>
+    <ul class="bars">
+      <li><b>Ines</b><span>The lampshade came with a crack in it</span><em>Nobody yet</em><button type="button">Answer</button></li>
+      <li class="done"><b>Callum</b><span>Please change my delivery address</span><em>Mira, at 9:04</em><button type="button">Reopen</button></li>
+      <li><b>Studio Nørre</b><span>Twelve pendants for a new café</span><em>Adaeze has it</em><button type="button">Answer</button></li>
+      <li><b>Yuki</b><span>Which bulb fits the small lamp?</span><em>Nobody yet</em><button type="button">Answer</button></li>
+      <li class="done"><b>Paul</b><span>An invoice with our company name</span><em>Tom, yesterday</em><button type="button">Reopen</button></li>
+      <li><b>Greta</b><span>Do you repair older models?</span><em>Jonas has it</em><button type="button">Answer</button></li>
+    </ul>
+  </section>
+
+  <section class="one wrap" id="one">
+    <h2>Follow one message through the team</h2>
+    <p class="sub">The colour is the whole status. There is no second list to keep up to date.</p>
+    <div class="panel field" data-field data-p="0" id="panel">
+      <div class="card">
+        <header><span>Ines, to help@</span><span>9:12</span></header>
+        <h3>The lampshade came with a crack in it</h3>
+        <p>The lamp itself is lovely. Could you send me a shade on its own? I’m away from Friday.</p>
+        <div class="has"><i class="chip"></i><p aria-live="polite"><strong>Nobody has it yet.</strong> <span>Everyone can see that.</span></p></div>
+      </div>
+      <div class="states" role="group" aria-label="The state of this message"><button type="button" aria-pressed="true">Waiting</button><button type="button" aria-pressed="false">Mira has it</button><button type="button" aria-pressed="false">Answered</button></div>
+    </div>
+  </section>
+
+  <section class="words wrap" id="words">
+    <h2>In plain words</h2>
+    <div>
+      <p><strong>Your address stays the same.</strong> People keep writing to help@, and the reply comes back from help@.</p>
+      <p><strong>One name per message.</strong> When you open a reply, the others see it before they start their own.</p>
+      <p><strong>Notes stay inside.</strong> Ask a colleague next to the message, not in a separate chat.</p>
+      <p><strong>Tomorrow means tomorrow.</strong> Put a message away and it turns red again on the day you chose.</p>
+    </div>
+  </section>
+
+  <section class="last field answered" data-field data-p="1" data-k="1.9" id="start">
+    <h2>End the day in blue.</h2>
+    <p>Bring the address you already have, and the people who answer it.</p>
+    <div class="act"><a class="btn" href="#start">Start an inbox</a><a class="btn clear" href="mailto:help@relay.example">Ask us something</a></div>
+  </section>
+</main>
+<footer><div class="wrap">
+  <a class="brand" href="#main"><svg viewBox="0 0 26 22" fill="currentColor" aria-hidden="true"><path d="M6.500 0h7L7 22H0zM19 0h7l-6.500 22h-7z"/></svg>Relay</a><span>A shared inbox for small teams.</span>
+  <ul><li><a href="#day">A morning</a></li><li><a href="#one">One message</a></li><li><a href="mailto:help@relay.example">help@relay.example</a></li></ul>
+</div></footer>
+
+<script>
+const menu=document.getElementById('menu'),nav=document.querySelector('.nav'),hero=document.querySelector('.hero');
+menu.addEventListener('click',e=>{if(e.target.closest('a'))menu.hidePopover()});
+const top_=()=>nav.classList.toggle('solid',scrollY>hero.offsetHeight-76);addEventListener('scroll',top_,{passive:true});top_();
+
+/* bars */
+const bars=document.querySelector('.bars'),tally=document.querySelector('.tally');
+for(const li of bars.children)li.dataset.em=li.querySelector('em').textContent;
+bars.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const li=b.parentElement,done=li.classList.toggle('done');
+  b.textContent=done?'Reopen':'Answer';li.querySelector('em').textContent=done?(/ at |yesterday/.test(li.dataset.em)?li.dataset.em:'You, just now'):(/ at |yesterday/.test(li.dataset.em)?'Nobody yet':li.dataset.em);
+  const n=bars.querySelectorAll('.done').length;tally.textContent=n===6?'All six answered':`${6-n} waiting, ${n} answered`;
+});
+
+/* the field: the slanted stripes of an airmail envelope, enlarged until they are light.
+   p is the share answered: 0 red, 1 blue. */
+const frag=`precision highp float;uniform vec2 r;uniform float t,p,s,k;
+float h(vec2 v){return fract(sin(dot(v,vec2(12.9898,78.233)))*43758.5453);}
+float n1(float x){float i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(h(vec2(i,3.)),h(vec2(i+1.,3.)),f);}
+vec3 lin(vec3 c){return pow(c,vec3(2.2));}
+vec3 ramp(float x){
+  vec3 a=lin(vec3(.040,.064,.250)),b=lin(vec3(.125,.255,.905)),c=lin(vec3(1.,.270,.150)),d=lin(vec3(1.,.800,.660)),e=lin(vec3(.60,.72,1.));
+  float w=mix(-.10,.62,p);                       /* where blue gives way to red */
+  a=mix(lin(vec3(.36,.045,.050)),a,smoothstep(0.,.35,p));
+  vec3 o=mix(a,mix(c,b,smoothstep(0.,.35,p)),smoothstep(.10,.50,x));
+  o=mix(o,c,smoothstep(w-.02,w+.26,x)*(1.-smoothstep(.75,1.,p)));
+  o=mix(o,mix(d,e,smoothstep(.6,1.,p)),smoothstep(.78,1.16,x));
+  return o;}
+void main(){
+  vec2 q=gl_FragCoord.xy/s;vec2 z=r/s;float y=1.-q.y/z.y;
+  float a=.30;float u=(q.x*cos(a)-q.y*sin(a))/mix(118.,176.,smoothstep(500.,1400.,z.x))+t*.055;
+  float i=floor(u),f=fract(u);
+  float sway=(n1(i*.73+t*.10)-.5)*.46+sin(i*.9-t*.22)*.07;
+  float hold=clamp(k-1.,0.,1.);                  /* k over 1 keeps the text end dark */
+  float free=mix(1.,smoothstep(.46,.86,y),hold);
+  float x=pow(y,k)+(sway+(f-.5)*.16+.05*sin(q.x*.0021+t*.3))*free;
+  vec3 c=ramp(x);
+  float fold=mix(.50,1.12,smoothstep(0.,.95,f));
+  fold=mix(1.,fold,mix(.55,1.,smoothstep(.1,.7,y)));
+  c*=fold;c+=c*.55*smoothstep(.93,.995,f)*(1.-smoothstep(.995,1.,f));
+  c=pow(c,vec3(1./2.2));
+  float g=h(gl_FragCoord.xy+fract(t)*0.)-.5;
+  c+=g*.135*(.35+1.3*c*(1.-c)+.25*c);
+  gl_FragColor=vec4(c,1.);}`;
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+function field(el){
+  const cv=document.createElement('canvas');cv.setAttribute('aria-hidden','true');
+  const gl=cv.getContext('webgl',{antialias:false,preserveDrawingBuffer:false});if(!gl)return;
+  const mk=(k,src)=>{const o=gl.createShader(k);gl.shaderSource(o,src);gl.compileShader(o);return o};
+  const pr=gl.createProgram();gl.attachShader(pr,mk(gl.VERTEX_SHADER,'attribute vec2 v;void main(){gl_Position=vec4(v,0,1);}'));gl.attachShader(pr,mk(gl.FRAGMENT_SHADER,frag));gl.linkProgram(pr);
+  if(!gl.getProgramParameter(pr,gl.LINK_STATUS))return;
+  gl.useProgram(pr);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.bindAttribLocation(pr,0,'v');gl.vertexAttribPointer(gl.getAttribLocation(pr,'v'),2,gl.FLOAT,false,0,0);
+  const U=n=>gl.getUniformLocation(pr,n),ur=U('r'),ut=U('t'),up=U('p'),us=U('s'),uk=U('k'),d=Math.min(devicePixelRatio,1.5);
+  el.prepend(cv);
+  const f={p:+el.dataset.p,goal:+el.dataset.p};let on=false,last=0;
+  const paint=t=>{gl.uniform1f(ut,t);gl.uniform1f(up,f.p);gl.drawArrays(gl.TRIANGLES,0,3)};
+  const fit=()=>{const w=Math.round(cv.clientWidth*d),h=Math.round(cv.clientHeight*d);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}gl.viewport(0,0,w,h);gl.uniform2f(ur,w,h);gl.uniform1f(us,d);gl.uniform1f(uk,+(innerWidth<900&&el.dataset.kPhone||el.dataset.k||1));paint(last/1000+8)};
+  new ResizeObserver(fit).observe(cv);fit();cv.classList.add('on');
+  const loop=now=>{if(!on)return;last=now;f.p+=(f.goal-f.p)*.035;paint(now/1000+8);requestAnimationFrame(loop)};
+  f.set=v=>{f.goal=v;if(still){f.p=v;paint(8)}};
+  if(!still)new IntersectionObserver(([e])=>{if(e.isIntersecting&&!on){on=true;requestAnimationFrame(loop)}else if(!e.isIntersecting)on=false}).observe(el);
+  return f;
+}
+const fields=[...document.querySelectorAll('[data-field]')].map(field);
+
+/* one message, three states */
+const btns=[...document.querySelectorAll('.states button')],has=document.querySelector('.has p'),chip=document.querySelector('.chip');
+const say=[['<strong>Nobody has it yet.</strong> <span>Everyone can see that.</span>',0,'linear-gradient(105deg,#D92E16,#FF4B2B)'],['<strong>Mira has it.</strong> <span>The rest of you can leave it alone.</span>',.5,'linear-gradient(105deg,#2347E8 38%,#FF4B2B 62%)'],['<strong>Answered at 9:31.</strong> <span>A new shade goes out today.</span>',1,'linear-gradient(105deg,#0C1446,#2347E8)']];
+let k=0,auto,used=false;
+function state(i){k=i;btns.forEach((b,j)=>b.setAttribute('aria-pressed',j===i));has.innerHTML=say[i][0];chip.style.background=say[i][2];fields[1]&&fields[1].set(say[i][1])}
+btns.forEach((b,i)=>b.addEventListener('click',()=>{used=true;clearInterval(auto);state(i)}));
+/* plays through once when it comes into view, then waits to be used */
+if(!still)new IntersectionObserver((es,io)=>{if(!es[0].isIntersecting)return;io.disconnect();if(used)return;auto=setInterval(()=>{state(k+1);if(k===2)clearInterval(auto)},2600)},{threshold:.5}).observe(document.getElementById('panel'));
+</script>
+</body>
+</html>

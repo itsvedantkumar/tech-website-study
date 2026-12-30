@@ -1,0 +1,14 @@
+{
+  "name": "tech-website-study",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test study/*.test.mjs && python3 study/test_analyse.py",
+    "check": "npm test && for f in study/*.mjs; do node --check $f || exit 1; done",
+    "prepare": "git config core.hooksPath .githooks"
+  },
+  "devDependencies": {
+    "playwright": "1.66.1"
+  }
+}

@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Relay: a shared inbox your code can reach</title>
+<meta name="description" content="Relay is a shared inbox for small teams with a plain HTTP API. People and scripts answer from the same address, and a message can only be claimed once.">
+<link rel="icon" href="assets/mono-developer/icon.svg" type="image/svg+xml">
+<style>
+@font-face{font-family:"Hubot Sans";src:url(fonts/HubotSans-400-500.woff2) format("woff2");font-weight:400 600;font-display:swap}
+@font-face{font-family:"JetBrains Mono";src:url(fonts/JetBrainsMono-400-600.woff2) format("woff2");font-weight:400 600;font-display:swap}
+:root{
+  --bg:#0B0C0E;--raise:#111316;--text:#EDEEF0;--quiet:#8E939B;--line:#26292E;--live:#3DDC97;
+  --mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+  --r:6px;--pad:24px;--bar:64px;
+}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth;scroll-padding-top:var(--bar);-webkit-text-size-adjust:100%;color-scheme:dark}
+body{background:var(--bg);color:var(--text);font:400 16px/1.55 "Hubot Sans",Arial,sans-serif;font-synthesis:none;letter-spacing:.012em;overflow-x:clip}
+ul,ol{list-style:none;padding:0}
+a{color:inherit}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.wrap{width:min(1344px,100% - 96px);margin-inline:auto}
+.m{letter-spacing:0;font:400 12px/1.6 var(--mono);font-feature-settings:"zero"}
+.q{color:var(--quiet)}
+h1,h2{font-weight:400;letter-spacing:-.03em;word-spacing:.06em;text-wrap:balance}
+h1{font-size:clamp(42px,4.6vw,66px);line-height:1.04}
+h2{font-size:clamp(34px,3.6vw,52px);line-height:1.08}
+.skip{position:absolute;left:-999px;top:8px;background:var(--text);color:var(--bg);padding:10px 14px;z-index:9}
+.skip:focus{left:8px}
+
+/* a frame with corner marks */
+.frame{position:relative;border:1px solid var(--line)}
+.frame::before,.frame::after{content:"";position:absolute;inset:-5px;pointer-events:none;
+  --c:var(--mark,#6B7078);
+  background:
+    linear-gradient(var(--c),var(--c)) 4px 0/1px 9px,linear-gradient(var(--c),var(--c)) 0 4px/9px 1px,
+    linear-gradient(var(--c),var(--c)) calc(100% - 4px) 0/1px 9px,linear-gradient(var(--c),var(--c)) 100% 4px/9px 1px;
+  background-repeat:no-repeat}
+.frame::after{transform:scaleY(-1)}
+
+/* navbar */
+.nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid transparent;transition:border-color .16s}
+.nav.on{border-color:var(--line)}
+.nav .wrap{height:var(--bar);display:flex;align-items:center;gap:32px}
+.brand{display:flex;align-items:center;gap:10px;font-size:19px;font-weight:500;letter-spacing:-.02em;text-decoration:none;margin-right:auto}
+.links{display:flex;gap:4px}
+.links a{padding:8px 12px;font-size:15px;color:#B9BDC3;text-decoration:none;border-radius:var(--r)}
+.btn{display:inline-flex;align-items:center;gap:12px;height:40px;padding:0 16px;border-radius:var(--r);border:1px solid var(--text);background:var(--text);color:var(--bg);font:500 12px/1 var(--mono);text-decoration:none;white-space:nowrap;transition:background .16s,border-color .16s}
+.btn.line{background:transparent;color:var(--text);border-color:#454A52}
+.btn:active{background:#B9BDC3}.btn.line:active{background:var(--line)}
+.nav .btn{height:34px;padding:0 12px}
+@media (hover:hover){.links a:hover{color:var(--text);background:var(--raise)}.btn:hover{background:#C9CCD1;border-color:#C9CCD1}.btn.line:hover{background:var(--raise);border-color:var(--quiet)}}
+.burger{display:none}
+.copy svg{width:13px;height:13px;flex:none}
+
+/* first screen */
+.hero{padding-top:clamp(40px,6.4svh,72px)}
+.head{display:grid;grid-template-columns:7fr 5fr;gap:32px 48px;align-items:end;padding-bottom:36px}
+.head h1{max-width:12em}
+.head p{max-width:31em;color:#B9BDC3}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+.board .top{display:flex;align-items:center;gap:20px;padding:0 16px;height:40px;border-bottom:1px solid var(--line)}
+.board .top>:last-child{margin-left:auto}
+.dot{display:inline-block;width:7px;height:7px;background:var(--live);margin-right:9px}
+.plain{border:0;background:none;padding:8px 0;color:var(--quiet)}
+@media (hover:hover){.plain:hover{color:var(--text)}}
+canvas,.still{display:block;width:100%}
+.still{height:auto}
+.screen{padding:10px 8px;background:#090A0B}
+.log{border-top:1px solid var(--line);display:flex;flex-direction:column;height:calc(5*30px + 1px);overflow:hidden}
+.log li{display:grid;grid-template-columns:112px 60px minmax(0,1fr) 60px 220px;gap:16px;align-items:center;flex:none;height:30px;padding:0 16px;border-bottom:1px solid #191B1F;color:#B9BDC3}
+.log li>:last-child{color:var(--quiet)}
+.log .new{color:var(--text);background:var(--raise)}
+
+section{padding-top:clamp(104px,11vw,168px)}
+
+/* one claim wins */
+.race{display:grid;grid-template-columns:5fr 7fr;gap:32px 48px;align-items:end;margin-bottom:44px}
+.race p{max-width:34em;color:#B9BDC3}
+.duel{display:grid;grid-template-columns:minmax(0,1fr) 240px minmax(0,1fr);background-image:radial-gradient(circle,#2A2E33 1px,transparent 1.2px);background-size:24px 24px;background-position:0 0}
+.side{padding:24px;display:flex;flex-direction:column;gap:18px;min-width:0}
+.side h3{font-size:22px;font-weight:400;letter-spacing:-.02em}
+.side .btn{align-self:flex-start}
+.reply{background:var(--bg);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;min-height:172px;white-space:pre-wrap;overflow-wrap:anywhere}
+.reply b{font-weight:600;color:var(--text);display:block;margin-bottom:8px;font-size:22px;letter-spacing:-.04em}
+.reply.lost b{color:var(--text);text-decoration:line-through;text-decoration-thickness:2px}
+.mid{position:relative;display:grid;place-items:center;min-height:320px}
+.wire{position:absolute;top:50%;height:1px;background:repeating-linear-gradient(90deg,var(--quiet) 0 4px,transparent 4px 8px);width:calc(50% - 58px)}
+.wire.a{left:0}.wire.b{right:0}
+.pulse{position:absolute;top:calc(50% - 4px);width:9px;height:9px;background:var(--live);opacity:0}
+.pulse.a{left:0}.pulse.b{right:0}
+.letter{width:116px;padding:12px;background:var(--bg);border:1px solid var(--quiet);border-radius:var(--r);text-align:center;position:relative}
+.letter strong{display:block;font-weight:500;color:var(--text)}
+.letter[data-by=mia]{border-left:5px solid var(--text)}.letter[data-by=tom]{border-right:5px solid var(--text)}
+.again{position:absolute;bottom:20px}
+
+/* states and webhooks */
+.flow{display:grid;grid-template-columns:repeat(3,1fr);gap:48px 88px;margin:44px 0 0;position:relative}
+.state{position:relative;text-align:left;background:var(--bg);border:1px solid #454A52;border-radius:var(--r);padding:16px 18px 18px;min-height:112px;display:flex;flex-direction:column;justify-content:space-between;transition:border-color .16s}
+.state span{font-size:22px;letter-spacing:-.02em}
+.state[aria-selected=true]{background:var(--text);color:var(--bg);border-color:var(--text)}
+.state[aria-selected=true] .q{color:#4C5158}
+@media (hover:hover){.state:hover{border-color:var(--text)}}
+.state.next::after{content:"";position:absolute;left:calc(100% + 1px);top:50%;width:87px;height:9px;margin-top:-4px;
+  background:linear-gradient(var(--quiet),var(--quiet)) 0 50%/100% 1px no-repeat;pointer-events:none}
+.state.next::before{content:"";position:absolute;left:calc(100% + 79px);top:50%;width:7px;height:7px;margin-top:-4px;border:solid var(--quiet);border-width:1px 1px 0 0;transform:rotate(45deg);pointer-events:none}
+.state.ret{grid-area:2/1;border-style:dashed}
+.state.ret::after{content:"";position:absolute;left:50%;bottom:calc(100% + 1px);width:1px;height:47px;background:var(--quiet);pointer-events:none}
+.state.ret::before{content:"";position:absolute;left:50%;bottom:calc(100% + 39px);width:7px;height:7px;margin-left:-3px;border:solid var(--quiet);border-width:1px 0 0 1px;transform:rotate(45deg);pointer-events:none}
+.back{grid-area:2/2/3/4;position:relative;display:flex;align-items:center;padding-left:calc(25% + 2px)}
+.back::before{content:"";position:absolute;left:-87px;top:-47px;bottom:50%;width:calc(87px + (100% - 88px)/4);border:solid var(--quiet);border-width:0 1px 1px 0}
+.back::after{content:"";position:absolute;left:-86px;top:50%;width:7px;height:7px;margin-top:-4px;border:solid var(--quiet);border-width:1px 0 0 1px;transform:rotate(-45deg)}
+.back span{max-width:30em}
+.hook{display:grid;grid-template-columns:7fr 5fr;margin-top:44px}
+.hook pre{padding:24px;overflow-x:auto;font:400 13px/1.75 var(--mono);color:#B9BDC3;border-right:1px solid var(--line);min-height:300px}
+.hook pre i{font-style:normal;color:var(--text)}
+.hook>div{padding:24px;display:flex;flex-direction:column;justify-content:space-between;gap:32px}
+.hook h3{font-size:24px;font-weight:400;letter-spacing:-.02em;line-height:1.2}
+.hook p{color:#B9BDC3;margin-top:10px;max-width:30em}
+
+/* the whole API, on white */
+.sheet{background:#F4F5F6;color:var(--bg);margin-top:clamp(104px,11vw,168px);padding-block:clamp(72px,8vw,120px)}
+.sheet .wrap{display:grid;grid-template-columns:3fr 9fr;gap:32px 48px}
+.sheet h2{position:sticky;top:96px;align-self:start}
+.calls{border-top:1px solid var(--bg)}
+.calls li{display:grid;grid-template-columns:64px minmax(0,5fr) minmax(0,6fr);gap:8px 24px;padding:20px 0;border-bottom:1px solid #C9CCD1;align-items:baseline}
+.calls code{font:500 15px/1.5 var(--mono);overflow-wrap:anywhere;letter-spacing:-.02em}
+.calls .m{color:#575C64;font-size:12px}
+@media (hover:hover){.calls li:hover code{background:var(--bg);color:#F4F5F6;box-shadow:0 0 0 5px var(--bg)}}
+.calls code{justify-self:start}
+
+/* closing */
+.end{padding-block:clamp(88px,9vw,136px) 64px}
+.zero{padding:10px 8px;background:#090A0B;border-bottom:1px solid var(--line)}
+.end .in{display:grid;grid-template-columns:5fr 7fr;gap:32px 48px;padding:32px;align-items:end}
+.cmd{display:flex;align-items:center;gap:16px;border:1px solid #454A52;border-radius:var(--r);height:64px;padding:0 10px 0 20px;font:400 clamp(13px,1.35vw,18px)/1 var(--mono);letter-spacing:-.02em}
+.cmd span{white-space:nowrap;overflow:hidden}
+.cmd .btn{margin-left:auto}
+.caret{display:inline-block;width:.6em;height:1.15em;background:var(--live);vertical-align:-.2em;margin-left:4px}
+.end p{margin-top:14px;color:#B9BDC3}
+footer{border-top:1px solid var(--line);padding-block:28px 48px;color:var(--quiet)}
+footer .wrap{display:flex;gap:16px 40px;flex-wrap:wrap}
+footer .wrap>:last-child{margin-left:auto;max-width:44em}
+footer nav{display:flex;gap:24px}
+footer a{text-underline-offset:4px}
+@media (hover:hover){footer a:hover{color:var(--text)}}
+
+@media (max-width:900px){
+  :root{--pad:16px}
+  .wrap{width:calc(100% - 32px)}
+  .nav .wrap{gap:10px}
+  .burger{display:inline-flex}
+  .js .links{display:none}
+  .links{position:absolute;top:100%;left:0;right:0;background:var(--bg);border-block:1px solid var(--line);padding:8px 16px 16px;flex-direction:column}
+  .js .links.open{display:flex}
+  html:not(.js) .links{position:static;flex-direction:row;padding:0;border:0}
+  html:not(.js) .nav .wrap{height:auto;flex-wrap:wrap;padding-block:12px}
+  html:not(.js) .burger{display:none}
+  .links a{padding:14px 4px;font-size:20px}
+  html:not(.js) .links a{font-size:14px;padding:8px}
+  .head,.race,.hook,.end .in,.sheet .wrap{grid-template-columns:minmax(0,1fr)}
+  .head{gap:20px}
+  .board .top .q:not(.plain){display:none}
+  .log li{grid-template-columns:44px minmax(0,1fr) 32px;gap:10px;padding:0 12px}
+  .log li>:first-child,.log li>:last-child{display:none}
+  .duel{grid-template-columns:minmax(0,1fr)}
+  .side{padding:16px}
+  .side .reply{min-height:150px}
+  .mid{min-height:210px;order:0}
+  .wire{width:1px;height:calc(50% - 34px);left:50%!important;right:auto;background:repeating-linear-gradient(var(--quiet) 0 4px,transparent 4px 8px)}
+  .wire.a{top:0}.wire.b{top:auto;bottom:0}
+  .pulse{left:calc(50% - 4px)!important;right:auto}
+  .pulse.a{top:0}.pulse.b{top:auto;bottom:0}
+  .again{bottom:14px;right:16px}
+  .flow{grid-template-columns:1fr;row-gap:32px}
+  .state{min-height:84px}
+  .state.ret,.back{grid-area:auto}
+  .state.ret::before,.state.ret::after,.back::after{display:none}
+  .state.next::after{left:28px;top:calc(100% + 1px);width:1px;height:32px;margin:0;background:var(--quiet)}
+  .state.next::before{left:25px;top:calc(100% + 23px);margin:0;transform:rotate(135deg)}
+  .back{padding:0;margin-top:-16px}
+  .back::before{display:none}
+  .hook pre{border:0;border-bottom:1px solid var(--line);padding:16px;font-size:12px}
+  .hook>div{padding:16px}
+  .sheet h2{position:static}
+  .calls li{grid-template-columns:44px minmax(0,1fr)}
+  .calls p{grid-column:2}
+  .calls code{font-size:14px}
+  .end .in{padding:20px 16px}
+  .cmd{padding-left:14px;gap:8px;height:56px}
+  .cmd .btn{padding:0 10px}
+  footer .wrap>:last-child{margin-left:0}
+  footer nav a{padding-block:10px}
+}
+@media (prefers-reduced-motion:no-preference){
+  @keyframes blink{50%{opacity:0}}
+  @keyframes run-a{0%{opacity:1;transform:none}99%{opacity:1}100%{opacity:0;transform:translateX(62px)}}
+  @keyframes run-b{0%{opacity:1;transform:none}99%{opacity:1}100%{opacity:0;transform:translateX(-62px)}}
+  @keyframes run-d{0%{opacity:1;transform:none}99%{opacity:1}100%{opacity:0;transform:translateY(66px)}}
+  @keyframes run-u{0%{opacity:1;transform:none}99%{opacity:1}100%{opacity:0;transform:translateY(-66px)}}
+  .caret{animation:blink 1.1s steps(1) infinite}
+  .pulse.a.go{animation:run-a 480ms steps(8,end)}
+  .pulse.b.go{animation:run-b 480ms steps(8,end)}
+}
+@media (prefers-reduced-motion:no-preference) and (max-width:900px){.pulse.a.go{animation-name:run-d}.pulse.b.go{animation-name:run-u}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+</style>
+</head>
+<body>
+<script>document.documentElement.classList.add('js')</script>
+<a class="skip" href="#main">Skip to the page</a>
+<header class="nav"><div class="wrap">
+  <a class="brand" href="#top" aria-label="Relay, top of page"><svg width="22" height="18" viewBox="0 0 22 18" aria-hidden="true" fill="currentColor"><path d="M0 0h4v4H0zM6 0h4v4H6zM12 0h4v4h-4zM18 0h4v4h-4zM0 7h4v4H0zM18 7h4v4h-4zM9 7h4v4H9zM0 14h4v4H0zM6 14h4v4H6zM12 14h4v4h-4zM18 14h4v4h-4z"/></svg>Relay</a>
+  <nav class="links" id="links" aria-label="Main"><a href="#claim">Claims</a><a href="#hooks">Webhooks</a><a href="#calls">The API</a></nav>
+  <button class="btn line burger" type="button" aria-expanded="false" aria-controls="links">Menu</button>
+  <a class="btn" href="#start">Install</a>
+</div></header>
+
+<main id="main">
+<div id="top" class="wrap hero">
+  <div class="head">
+    <h1>A shared inbox your code can&nbsp;reach.</h1>
+    <div>
+      <p>Your team answers help@ in the browser. Your scripts claim, route and close the same messages over HTTP. Every message has one owner, whichever of you asks first.</p>
+      <div class="acts"><a class="btn" href="#calls">Read the API</a><button class="btn line copy" type="button" data-copy="curl -sL relay.example/cli | sh"><span>curl -sL relay.example/cli | sh</span><svg viewBox="0 0 13 13" fill="none" stroke="currentColor" aria-hidden="true"><path d="M4.500 4.500h8v8h-8z"/><path d="M8.500 2.500v-2h-8v8h2"/></svg></button></div>
+    </div>
+  </div>
+  <div class="frame board">
+    <div class="top m"><span><i class="dot"></i>help@your-team.example</span><span class="q">example data</span><button class="plain m" type="button" id="pause">Pause</button></div>
+    <div class="screen">
+      <canvas id="led" role="img" aria-label="A dot-matrix board with one row each for Ana, Jonas, Mia, Priya and Tom. Envelopes arrive from the right, turn into the row of the person who claims them, fill up while they are being answered, and end as a tick."></canvas>
+      <noscript><img class="still" src="assets/mono-developer/board.webp" width="1326" height="367" alt="A dot-matrix board: envelopes queue beside the names Ana, Jonas, Mia, Priya and Tom."></noscript>
+    </div>
+    <ol class="log m" aria-hidden="true">
+      <li><span>09:41:07.310</span><span>POST</span><span>/v1/messages/4812/claim</span><span>200</span><span>mia</span></li>
+      <li><span>09:41:06.902</span><span>IN</span><span>/v1/messages/4812</span><span>201</span><span>unclaimed</span></li>
+      <li><span>09:41:05.118</span><span>POST</span><span>/v1/messages/4807/reply</span><span>200</span><span>tom</span></li>
+      <li><span>09:41:03.450</span><span>POST</span><span>/v1/messages/4811/claim</span><span>200</span><span>ana</span></li>
+      <li><span>09:41:02.764</span><span>IN</span><span>/v1/messages/4811</span><span>201</span><span>unclaimed</span></li>
+    </ol>
+  </div>
+</div>
+
+<section id="claim"><div class="wrap">
+  <div class="race"><h2>Answering twice is a&nbsp;409.</h2><p>Claiming is one atomic call. The first person or script to ask gets the message. The second gets a refusal that says who has it, before a word is written to the customer.</p></div>
+  <div class="frame duel">
+    <div class="side a"><h3>Mia, in the browser</h3><button class="btn" type="button" data-who="mia">Claim as Mia</button><div class="reply m" data-reply="mia"><b>200 claimed</b>{ "id": 4812,
+  "owner": "mia",
+  "state": "claimed" }</div></div>
+    <div class="mid"><span class="wire a"></span><span class="wire b"></span><span class="pulse a"></span><span class="pulse b"></span>
+      <div class="letter m q" data-by="mia">message<strong>4812</strong><span class="own">mia</span></div>
+      <button class="plain m again" type="button">Start over</button></div>
+    <div class="side b"><h3>Tom’s script, at the same moment</h3><button class="btn" type="button" data-who="tom">Claim as Tom’s script</button><div class="reply m lost" data-reply="tom"><b>409 taken</b>{ "id": 4812,
+  "owner": "mia",
+  "error": "already_claimed" }</div></div>
+  </div>
+</div></section>
+
+<section id="hooks"><div class="wrap">
+  <h2>Four states, and a webhook for&nbsp;each.</h2>
+  <div class="flow" role="tablist" aria-label="Message states">
+    <button class="state next" role="tab" aria-selected="false" aria-controls="payload" data-s="received"><span>Received</span><small class="m q">message.received</small></button>
+    <button class="state next" role="tab" aria-selected="true" aria-controls="payload" data-s="claimed"><span>Claimed</span><small class="m q">message.claimed</small></button>
+    <button class="state" role="tab" aria-selected="false" aria-controls="payload" data-s="answered"><span>Answered</span><small class="m q">message.answered</small></button>
+    <button class="state ret" role="tab" aria-selected="false" aria-controls="payload" data-s="returned"><span>Returned</span><small class="m q">message.returned</small></button>
+    <p class="back m q" role="presentation"><span>Claimed, then quiet for two days, or the owner is away: it goes back to the team.</span></p>
+  </div>
+  <div class="frame hook" id="payload" role="tabpanel" aria-label="Webhook for the chosen state">
+    <pre tabindex="0">{
+  "event": <i>"message.claimed"</i>,
+  "id": <i>4812</i>,
+  "owner": <i>"mia"</i>,
+  "subject": <i>"Where is my order?"</i>,
+  "from": <i>"sam@example.com"</i>,
+  "address": <i>"help@your-team.example"</i>
+}</pre>
+    <div><div><h3>Stop asking who has it</h3><p class="why">A person or a script has put its name on the message. Everyone else can leave it alone.</p></div><p class="m q">Each delivery is signed. A failed one is sent again until your server answers.</p></div>
+  </div>
+</div></section>
+
+<div class="sheet" id="calls"><div class="wrap">
+  <h2>The whole API, on one&nbsp;page.</h2>
+  <ul class="calls">
+    <li><span class="m">GET</span><code>/v1/messages?state=open</code><p>What is waiting, oldest first.</p></li>
+    <li><span class="m">POST</span><code>/v1/messages/:id/claim</code><p>Put one name on it. Refused if there is a name already.</p></li>
+    <li><span class="m">POST</span><code>/v1/messages/:id/reply</code><p>Send the answer from help@. Only the owner can.</p></li>
+    <li><span class="m">POST</span><code>/v1/messages/:id/note</code><p>Leave a note for the team. Customers never see it.</p></li>
+    <li><span class="m">POST</span><code>/v1/messages/:id/return</code><p>Give it back to everyone, with a reason.</p></li>
+    <li><span class="m">GET</span><code>/v1/export.mbox</code><p>Everything, as an ordinary mail file. It is your mail.</p></li>
+  </ul>
+</div></div>
+
+<div class="wrap end" id="start">
+  <div class="frame">
+    <div class="zero"><canvas id="zero" role="img" aria-label="0 open, in large dots"></canvas></div>
+    <div class="in"><h2>Get the count to&nbsp;zero.</h2>
+      <div><div class="cmd"><span>curl -sL relay.example/cli | sh<i class="caret"></i></span><button class="btn copy" type="button" data-copy="curl -sL relay.example/cli | sh"><span>Copy</span></button></div>
+      <p>One command, then the address your team shares.</p></div></div>
+  </div>
+</div>
+</main>
+<footer class="m"><div class="wrap"><span>Relay, a shared inbox for small teams</span><nav aria-label="Footer"><a href="#claim">Claims</a><a href="#hooks">Webhooks</a><a href="#calls">The API</a></nav><span>Relay is a made-up product. This page is a design example; its addresses lead nowhere.</span></div></footer>
+
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)]
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches
+
+/* navbar */
+const nav=$('.nav'),burger=$('.burger'),links=$('.links')
+const onScroll=()=>nav.classList.toggle('on',scrollY>8);addEventListener('scroll',onScroll,{passive:true});onScroll()
+const menu=o=>{links.classList.toggle('open',o);burger.setAttribute('aria-expanded',o);burger.textContent=o?'Close':'Menu'}
+burger.onclick=()=>menu(!links.classList.contains('open'));links.onclick=()=>menu(false)
+addEventListener('keydown',e=>{if(e.key==='Escape'&&links.classList.contains('open')){menu(false);burger.focus()}})
+
+/* copy */
+for(const b of $$('.copy')){const label=b.querySelector('span'),was=label.textContent
+  b.onclick=async()=>{b.style.minWidth=b.offsetWidth+'px'
+    try{await navigator.clipboard.writeText(b.dataset.copy);label.textContent='Copied'}catch{label.textContent='Select it by hand'}
+    setTimeout(()=>label.textContent=was,1500)}}
+
+/* the board */
+const FONT={A:'01110100011000111111100011000110001',E:'11111100001000011110100001000011111',I:'01110001000010000100001000010001110',J:'00111000100001000010000101001001100',M:'10001110111010110101100011000110001',N:'10001110011010110011100011000110001',O:'01110100011000110001100011000101110',P:'11110100011000111110100001000010000',R:'11110100011000111110101001001010001',S:'01111100001000001110000010000111110',T:'11111001000010000100001000010000100',Y:'10001100010101000100001000010000100',
+ 0:'01110100011001110101110011000101110',1:'00100011000010000100001000010001110',2:'01110100010000100110010001000011111',3:'11110000010000101110000010000111110',4:'00010001100101010010111110001000010',5:'11111100001111000001000011000101110',6:'01110100001000011110100011000101110',7:'11111000010001000100010000100001000',8:'01110100011000101110100011000101110',9:'01110100011000101111000010000101110'}
+const ENV=['111111111','110000011','101000101','100101001','100010001','100000001','111111111']
+const TICK=['000000000','000000011','000000110','110001100','011011000','001110000','000100000']
+const INK=['#16181B','#2B2F35','#7F858E','#EDEEF0','#3DDC97','#4A5059']
+class Matrix{ // a grid of dots that repaints only what changed
+  constructor(cv,rows,pitch){this.cv=cv;this.rows=rows;this.pitch=pitch;this.g=cv.getContext('2d');this.fit()}
+  fit(){const p=this.pitch(),w=this.cv.parentElement.clientWidth-16,d=Math.min(devicePixelRatio||1,2)
+    this.cols=Math.floor(w/p);this.p=w/this.cols;this.cv.style.height=this.p*this.rows+'px'
+    this.cv.width=Math.round(w*d);this.cv.height=Math.round(this.p*this.rows*d);this.g.setTransform(d,0,0,d,0,0)
+    this.now=new Uint8Array(this.cols*this.rows);this.was=new Uint8Array(this.cols*this.rows).fill(255)}
+  clear(){this.now.fill(0)}
+  dot(x,y,c){if(x>=0&&x<this.cols&&y>=0&&y<this.rows)this.now[y*this.cols+x]=c}
+  glyph(rows,x,y,c){for(let j=0;j<rows.length;j++)for(let i=0;i<rows[j].length;i++)if(rows[j][i]==='1')this.dot(x+i,y+j,c)}
+  text(s,x,y,c,k=1){for(const ch of s){const f=FONT[ch];if(f)for(let i=0;i<35;i++)if(f[i]==='1')for(let a=0;a<k;a++)for(let b=0;b<k;b++)this.dot(x+(i%5)*k+a,y+(i/5|0)*k+b,c);x+=6*k}}
+  paint(){const {g,p,cols}=this,s=p*.68
+    for(let i=0;i<this.now.length;i++)if(this.now[i]!==this.was[i]){const x=(i%cols)*p,y=(i/cols|0)*p
+      g.clearRect(x,y,p,p);g.fillStyle=INK[this.now[i]];g.fillRect(x+(p-s)/2,y+(p-s)/2,s,s);this.was[i]=this.now[i]}}
+}
+const NAMES=['ANA','JONAS','MIA','PRIYA','TOM'],top_=i=>i*9+1,Q0=38,GAP=11
+const led=new Matrix($('#led'),46,()=>innerWidth>900?7.9:innerWidth>600?6:4.2)
+let msgs=[],n=0,id=4813,seed=7
+const rnd=()=>(seed=seed*16807%2147483647)/2147483647
+const log=$('.log');let clock=9*36e5+41*6e4+8e3
+const note=(verb,path,code,who)=>{clock+=300+rnd()*900|0
+  const li=log.lastElementChild.cloneNode(true),t=new Date(clock).toISOString().slice(11,23)
+  ;[t,verb,path,code,who].forEach((v,i)=>li.children[i].textContent=v)
+  log.querySelector('.new')?.classList.remove('new');li.className='new';log.prepend(li);while(log.children.length>5)log.lastElementChild.remove()}
+const queue=l=>msgs.filter(m=>m.lane===l&&m.st!=='trunk')
+const step=quiet=>{
+  const J=led.cols-(led.cols>120?44:12),cap=led.cols>120?5:2
+  if(n%17===0){const free=NAMES.map((_,l)=>[msgs.filter(m=>m.lane===l).length+rnd()*1.6,l]).filter(([c])=>c<cap).sort((a,b)=>a[0]-b[0])[0]
+    if(free){msgs.push({id:id++,x:led.cols,y:top_(2),lane:free[1],st:'trunk',p:0});quiet||note('IN','/v1/messages/'+(id-1),'201','unclaimed')}}
+  for(const m of msgs){
+    if(m.st==='trunk'){m.x-=2;if(m.x<=J){m.st='turn'}}
+    else if(m.st==='turn'){const d=top_(m.lane)-m.y;if(d)m.y+=Math.sign(d)*Math.min(3,Math.abs(d));else{m.st='lane';m.moving=true;quiet||note('POST',`/v1/messages/${m.id}/claim`,'200',NAMES[m.lane].toLowerCase())}}
+    else if(m.st==='lane'){const to=Q0+queue(m.lane).indexOf(m)*GAP;m.moving=m.x>to;if(m.moving)m.x=Math.max(to,m.x-2);else if(to===Q0)m.st='work'}
+    else if(m.st==='work'){if(n%4===0)m.p++;if(m.p>8){m.st='done';m.p=0;quiet||note('POST',`/v1/messages/${m.id}/reply`,'200',NAMES[m.lane].toLowerCase())}}
+    else m.p++
+  }
+  msgs=msgs.filter(m=>!(m.st==='done'&&m.p>14));n++}
+const draw=()=>{led.clear();const J=led.cols-(led.cols>120?44:12)
+  for(let x=J+4;x<led.cols;x+=2)led.dot(x,top_(2)+3,1)
+  for(let y=4;y<44;y+=2)led.dot(J+4,y,1)
+  NAMES.forEach((s,l)=>{for(let x=Q0;x<J+4;x+=2)led.dot(x,top_(l)+3,1)
+    led.text(s,2,top_(l),queue(l).some(m=>m.st==='work')?3:2)})
+  const open=msgs.filter(m=>m.st!=='done').length
+  if(led.cols>120)led.text(open+' OPEN',led.cols-(String(open).length+5)*6,1,3)
+  for(const m of msgs){const live=m.st==='trunk'||m.st==='turn'||m.moving
+    if(m.st==='done'){led.glyph(TICK,m.x,m.y,3);continue}
+    for(let j=0;j<7;j++)for(let i=0;i<9;i++)led.dot(m.x+i,m.y+j,0)
+    if(m.st==='work')for(let j=1;j<6;j++)for(let i=1;i<=Math.min(7,m.p);i++)led.dot(m.x+i,m.y+j,5)
+    led.glyph(ENV,m.x,m.y,live?4:3)}
+  led.paint()}
+for(let i=0;i<260;i++)step(true)
+msgs.forEach((m,i)=>m.id=4806+i);id=4813;draw()
+let paused=calm,seen=true,last=0
+const pause=$('#pause'),label=()=>pause.textContent=paused?'Play':'Pause';label()
+pause.onclick=()=>{paused=!paused;label();if(!paused)requestAnimationFrame(loop)}
+const loop=t=>{if(paused||!seen)return;if(t-last>85){last=t;step();draw()}requestAnimationFrame(loop)}
+new IntersectionObserver(([e])=>{const was=seen;seen=e.isIntersecting;if(seen&&!was)requestAnimationFrame(loop)}).observe(led.cv)
+requestAnimationFrame(loop)
+
+/* closing board */
+const zero=new Matrix($('#zero'),innerWidth>900?34:20,()=>innerWidth>900?9.1:innerWidth>600?8:4.3)
+const drawZero=()=>{const k=zero.rows>20&&zero.cols>142?4:2,w=36*k-k;zero.clear();zero.text('0 OPEN',(zero.cols-w)>>1,(zero.rows-7*k)>>1,3,k);zero.paint()}
+drawZero()
+let width=innerWidth
+addEventListener('resize',()=>{if(innerWidth===width)return;width=innerWidth;led.fit();msgs=[];for(let i=0;i<200;i++)step(true);draw();zero.fit();drawZero()})
+
+/* the race */
+let owner='mia',busy=false
+const letter=$('.letter'),own=$('.own'),R=w=>$(`[data-reply=${w}]`)
+const show=(w,won)=>{const r=R(w);r.classList.toggle('lost',!won);r.innerHTML=won?`<b>200 claimed</b>{ "id": 4812,\n  "owner": "${w}",\n  "state": "claimed" }`:`<b>409 taken</b>{ "id": 4812,\n  "owner": "${owner}",\n  "error": "already_claimed" }`}
+const reset=()=>{owner='';own.textContent='no owner';letter.dataset.by='';for(const w of ['mia','tom']){const r=R(w);r.classList.remove('lost');r.textContent='Nothing asked yet.'}}
+const claim=w=>new Promise(done=>{const p=$('.pulse.'+(w==='mia'?'a':'b'));p.classList.remove('go');void p.offsetWidth;p.classList.add('go')
+  setTimeout(()=>{const won=!owner||owner===w;if(!owner){owner=w;own.textContent=w;letter.dataset.by=w}show(w,won);done()},calm?0:480)})
+$$('[data-who]').forEach(b=>b.onclick=()=>{busy=true;claim(b.dataset.who)})
+$('.again').onclick=()=>{busy=true;reset()}
+if(!calm)new IntersectionObserver((es,io)=>{if(!es[0].isIntersecting)return;io.disconnect();reset()
+  setTimeout(()=>{if(busy)return;claim('mia');setTimeout(()=>busy||claim('tom'),160)},900)},{threshold:.5}).observe($('.duel'))
+
+/* webhooks */
+const HOOKS={received:['Post it where the team already talks','A new message is in and nobody has it. Send it to your chat, or let a script sort it.',{owner:null}],
+ claimed:['Stop asking who has it','A person or a script has put its name on the message. Everyone else can leave it alone.',{owner:'mia'}],
+ answered:['Close the loop elsewhere','The reply has left from help@. Update the order, the issue or the spreadsheet it was about.',{owner:'mia',reply_id:9071}],
+ returned:['Nothing gets forgotten quietly','The message has no owner again and is back at the top of the list. The reason comes with it.',{owner:null,reason:'quiet_for_two_days'}]}
+const pre=$('.hook pre'),h3=$('.hook h3'),why=$('.why'),tabs=$$('.state');let typing
+const pick=(s,move)=>{tabs.forEach(t=>{const on=t.dataset.s===s;t.setAttribute('aria-selected',on);t.tabIndex=on?0:-1;if(on&&move)t.focus()})
+  const [a,b,extra]=HOOKS[s];h3.textContent=a;why.textContent=b
+  const lines=JSON.stringify({event:'message.'+s,id:4812,...extra,subject:'Where is my order?',from:'sam@example.com',address:'help@your-team.example'},null,2).split('\n').map(l=>l.replace(/: (.*?)(,?)$/,': <i>$1</i>$2'))
+  clearInterval(typing);if(calm){pre.innerHTML=lines.join('\n');return}
+  let i=1;pre.innerHTML=lines[0];typing=setInterval(()=>{if(i>=lines.length)return clearInterval(typing);pre.innerHTML=lines.slice(0,++i).join('\n')},45)}
+tabs.forEach((t,i)=>{t.onclick=()=>pick(t.dataset.s);t.onkeydown=e=>{const d={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];if(d){e.preventDefault();pick(tabs[(i+d+4)%4].dataset.s,true)}}})
+pick('claimed')
+</script>
+</body>
+</html>

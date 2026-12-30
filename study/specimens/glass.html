@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Relay: many streams, one inbox</title>
+<meta name="description" content="Relay is a shared inbox for small teams, on your desktop and your phone. Everything sent to help@ arrives in one place and leaves with one name on it.">
+<link rel="icon" href="assets/glass/icon.svg" type="image/svg+xml">
+<link rel="preload" as="image" href="assets/glass/delta.webp" media="(min-width:761px)" type="image/webp">
+<link rel="preload" as="image" href="assets/glass/delta-phone.webp" media="(max-width:760px)" type="image/webp">
+<style>
+@font-face{font-family:"Hanken Grotesk";src:url(fonts/HankenGrotesk-400-600.woff2) format("woff2");font-weight:400 600;font-display:swap}
+:root{
+  --page:#F7F5F2;--ink:#0B1530;--quiet:#535B70;--line:#DAD8D4;--sea:#1B3A74;
+  --amber:#F2C36B;--coral:#F39AA8;--foam:#A9D3E2;
+  --clear:rgb(255 255 255/.16);--milk:rgb(255 255 255/.56);
+  --edge:inset 0 0 0 1px rgb(255 255 255/.35),inset 0 1px 0 rgb(255 255 255/.45);
+  --lift:0 24px 60px rgb(8 18 52/.28);
+  --out:cubic-bezier(.22,1,.36,1);--side:12px;
+}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth;scroll-padding-top:96px;-webkit-text-size-adjust:100%}
+body{background:var(--page);color:var(--ink);font:400 17px/1.5 "Hanken Grotesk",Arial,sans-serif;font-synthesis:none;overflow-x:clip}
+a{color:inherit}ul,ol{list-style:none;padding:0}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+h1,h2,h3{font-weight:400;letter-spacing:-.022em;text-wrap:balance}
+h1{font-size:clamp(42px,4.9vw,72px);line-height:1.03}
+h2{font-size:clamp(34px,3.7vw,54px);line-height:1.08}
+.wrap{width:min(1240px,100% - 96px);margin-inline:auto}
+.skip{position:fixed;left:-999px;top:16px;background:#fff;padding:10px 16px;border-radius:10px;z-index:9}.skip:focus{left:16px}
+
+/* the two glasses: clear over the dark water (white text), milk over the bright land (ink text) */
+.clear,.milk{-webkit-backdrop-filter:blur(20px) saturate(1.5);backdrop-filter:blur(20px) saturate(1.5);box-shadow:var(--edge),var(--lift);border-radius:20px}
+.clear{background:var(--clear);color:#fff}
+.milk{background:var(--milk);color:var(--ink)}
+@media (prefers-reduced-transparency:reduce){.clear{background:var(--sea)}.milk{background:#fff}}
+
+/* navbar */
+.nav{position:fixed;z-index:5;top:28px;left:50%;translate:-50% 0;width:min(780px,100% - 56px);height:56px;border-radius:16px;display:flex;align-items:center;gap:4px;padding:0 8px 0 20px;transition:background .2s,color .2s}
+.nav.clear{box-shadow:var(--edge)}
+html:not(.js) .nav{position:absolute}
+.nav.over{background:rgb(255 255 255/.72);color:var(--ink);box-shadow:var(--edge),0 8px 30px rgb(8 18 52/.1),0 0 0 1px rgb(11 21 48/.05)}
+.brand{display:flex;align-items:center;gap:9px;font-size:20px;font-weight:600;letter-spacing:-.03em;text-decoration:none;margin-right:auto}
+.nav a:not(.brand,.btn){padding:8px 14px;font-size:15px;font-weight:500;text-decoration:none;border-radius:10px}
+.links{display:flex;margin-right:8px}
+.btn{display:inline-flex;align-items:center;justify-content:center;height:52px;padding:0 24px;border:0;border-radius:14px;background:#fff;color:var(--ink);font-weight:600;font-size:16px;text-decoration:none;cursor:pointer;transition:background .16s,box-shadow .16s}
+.nav .btn{height:40px;padding:0 16px;font-size:15px;border-radius:10px}
+.nav.over .btn,.dark{background:var(--ink);color:#fff}
+.btn.clear{background:var(--clear);color:#fff;box-shadow:var(--edge)}
+.btn:active{scale:.98}
+@media (hover:hover){.nav a:not(.brand,.btn):hover{background:rgb(255 255 255/.2)}.nav.over a:not(.brand,.btn):hover{background:rgb(11 21 48/.07)}.btn:hover{background:#DDE8F4}.btn.clear:hover{background:rgb(255 255 255/.28)}.nav.over .btn:hover{background:var(--sea)}}
+.burger{display:none;border:0;background:none;height:40px;padding:0 10px;font-weight:500;font-size:15px;cursor:pointer}
+
+/* first screen */
+.scene{margin:var(--side);border-radius:24px;position:relative;overflow:hidden;background:var(--sea);isolation:isolate}
+.pic{position:absolute;inset:-12px;z-index:-1;background:url(assets/glass/delta.webp) 50% 0/cover}
+.hero{min-height:max(720px,calc(100svh - var(--side)*2));color:#fff}
+.say{padding-top:clamp(108px,13.4svh,150px);text-align:center;width:min(680px,100% - 40px);margin-inline:auto;position:relative}
+.say p{margin:16px auto 0;font-size:19px;line-height:1.45;max-width:29em;text-wrap:balance}
+.acts{display:flex;justify-content:center;gap:10px;margin-top:24px}
+.float{position:absolute;translate:calc(var(--mx,0)*var(--deep)*1px) calc(var(--my,0)*var(--deep)*1px)}
+.panel{padding:18px;font-size:15px;font-weight:500;line-height:1.4}
+.panel h3,.panel b{font-size:15px;font-weight:600;letter-spacing:0}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.count{font-variant-numeric:tabular-nums}
+.p1{left:44px;bottom:44px;width:372px;--deep:-6}
+.p2{right:44px;bottom:112px;width:392px;--deep:-10}
+.row{display:grid;grid-template-columns:1fr auto;gap:0 12px;align-items:center;padding:11px 0;border-top:1px solid rgb(11 21 48/.14)}
+.row small{display:block;font-size:14px;font-weight:400}
+.who{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 11px 0 4px;border-radius:15px;background:rgb(255 255 255/.55);font-size:14px;white-space:nowrap}
+.who i{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:11px;font-weight:600;background:var(--foam)}
+.who .m{background:var(--coral)}.who .t{background:var(--amber)}
+.who.free{padding:0 12px;background:none;box-shadow:inset 0 0 0 1px rgb(11 21 48/.45)}
+.write{background:rgb(255 255 255/.6);border-radius:12px;padding:12px 14px;margin-top:14px;font-weight:400;min-height:92px}
+.foot{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:12px}
+.send{height:38px;padding:0 16px;border-radius:10px;background:var(--ink);color:#fff;font-size:15px;font-weight:600;display:inline-flex;align-items:center}
+.send.off{background:rgb(255 255 255/.5);color:#3D465E}
+
+section.plain{padding-block:clamp(96px,10vw,152px)}
+
+/* two screens, one message */
+.intro{display:grid;grid-template-columns:7fr 5fr;gap:24px 64px;align-items:end;margin-bottom:44px}
+.intro p{color:var(--quiet);max-width:32em}
+.stage{margin:0 var(--side);min-height:640px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:36px;padding:28px 28px 64px}
+.stage .pic{background-image:url(assets/glass/coast.webp);background-position:50% 50%}
+.seg{display:flex;padding:5px;border-radius:16px;position:relative;box-shadow:var(--edge)}
+.seg button{border:0;background:none;height:44px;width:132px;border-radius:12px;font-size:15px;font-weight:600;cursor:pointer;position:relative}
+.seg i{position:absolute;top:5px;left:5px;width:132px;height:44px;border-radius:12px;background:rgb(255 255 255/.75);transform:translateX(calc(var(--at,1)*100%));transition:transform .35s var(--out)}
+.pair{display:grid;width:100%;justify-content:center;grid-template-columns:repeat(2,minmax(0,420px));gap:28px;align-items:start;margin-block:auto}
+.pair .panel{padding:22px;min-height:316px;display:flex;flex-direction:column}
+.pair .panel:last-child{margin-top:48px}
+.pair .write{flex:1}
+.pair .foot{min-height:38px}
+.pair h3{font-size:17px}
+.cap{font-weight:400;font-size:14px}
+
+/* on the phone */
+.quiet{display:grid;grid-template-columns:5fr 6fr;gap:clamp(32px,7vw,104px);align-items:center}
+.tall{margin:0;height:660px}
+.tall .pic{background:url(assets/glass/delta-phone.webp) 50% 0/cover}
+.tall ol{position:absolute;inset:auto 24px 28px;display:grid;gap:10px}
+.note{padding:14px 16px;font-size:15px;line-height:1.35;border-radius:18px;display:grid;grid-template-columns:1fr auto;gap:2px 10px;font-weight:500;box-shadow:var(--edge)}
+.note b{font-weight:600}.note span{font-size:14px;font-weight:400}.note p{grid-column:1/-1;font-weight:400}
+.clock{position:absolute;top:56px;left:0;right:0;text-align:center;font-size:92px;line-height:1;letter-spacing:-.04em;color:#fff;font-variant-numeric:tabular-nums}
+.facts{margin-top:32px}
+.facts li{padding:20px 0;border-top:1px solid var(--line);display:grid;grid-template-columns:9em 1fr;gap:16px}
+.facts b{font-weight:600}.facts span{color:var(--quiet)}
+
+/* questions */
+.ask{display:grid;grid-template-columns:4fr 8fr;gap:32px 64px;padding-top:0!important}
+details{border-top:1px solid var(--line);interpolate-size:allow-keywords}
+details:last-child{border-bottom:1px solid var(--line)}
+summary{list-style:none;cursor:pointer;padding:22px 44px 22px 0;font-size:21px;letter-spacing:-.01em;position:relative}
+summary::-webkit-details-marker{display:none}
+summary::before,summary::after{content:"";position:absolute;right:6px;top:50%;width:16px;height:1.5px;background:currentColor;transition:rotate .25s var(--out)}
+summary::after{rotate:90deg}
+details[open] summary::after{rotate:0deg}
+details p{color:var(--quiet);max-width:38em;padding-bottom:24px}
+details::details-content{height:0;overflow:clip;transition:height .25s var(--out),content-visibility .25s allow-discrete}
+details[open]::details-content{height:auto}
+
+/* closing */
+.end{min-height:min(860px,calc(100svh - 24px));display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:48px;padding:0 24px 24px}
+.end .pic{background-image:url(assets/glass/river.webp);background-position:50% 50%}
+.card{margin-block:auto;width:min(760px,100%);padding:56px;border-radius:28px;text-align:center;translate:0 36px}
+.card p{margin-top:14px;font-size:18px}
+.end form{display:grid;grid-template-columns:1fr auto;gap:10px;margin-top:28px;text-align:left}
+.end label{grid-column:1/-1;font-weight:500;font-size:15px}
+.end input{height:56px;border:0;border-radius:14px;padding:0 18px;background:rgb(255 255 255/.9);color:var(--ink);min-width:0}
+.end input::placeholder{color:#535B70;opacity:1}
+.end .btn{height:56px;background:var(--ink);color:#fff}
+.end .btn:hover{background:#23356A}
+.end output{grid-column:1/-1}
+footer{width:100%;border-radius:18px!important;padding:16px 20px;display:flex;gap:8px 28px;flex-wrap:wrap;font-size:14px;box-shadow:var(--edge)!important}
+footer nav{display:flex;gap:20px}footer>:last-child{margin-left:auto}
+footer a{text-underline-offset:4px;text-decoration-thickness:1px}
+
+@media (max-width:1100px){.p1{width:330px;left:28px;bottom:28px}.p2{width:350px;right:28px}}
+@media (max-width:900px){.intro,.quiet,.ask{grid-template-columns:1fr}.p2{bottom:300px}}
+@media (max-width:760px){
+  :root{--side:8px}
+  .wrap{width:calc(100% - 40px)}
+  .nav{top:18px;width:calc(100% - 36px);height:54px;padding-left:16px}
+  .burger{display:block}
+  .js .links{display:none}
+  .links{position:absolute;top:calc(100% + 8px);left:0;right:0;margin:0;padding:8px;flex-direction:column;background:#fff;color:var(--ink);border-radius:18px;box-shadow:var(--lift)}
+  .js .links.open{display:flex}
+  html:not(.js) .nav{height:auto;flex-wrap:wrap;padding-block:8px}
+  html:not(.js) .links{position:static;background:none;box-shadow:none;color:inherit;flex-direction:row;padding:0}
+  html:not(.js) .burger{display:none}
+  .js .links a{padding:14px 16px!important;font-size:20px!important}
+  .hero{min-height:max(790px,calc(100svh - 16px));display:flex;flex-direction:column;justify-content:space-between}
+  .hero .pic{background-image:url(assets/glass/delta-phone.webp)}
+  .say{padding-top:92px;width:calc(100% - 28px)}
+  .say p{font-size:17px}
+  .acts{margin-top:18px}
+  .hero .btn.clear{display:none}
+  .p1{display:none}
+  .p2{position:relative;right:auto;bottom:auto;width:auto;margin:24px 14px 14px}
+  .stage{min-height:0;padding:14px 14px 28px}
+  .seg{width:100%}.seg button,.seg i{width:calc((100% - 0px)/3)}.seg i{width:calc((100% - 10px)/3)}
+  .pair{grid-template-columns:1fr;gap:14px}
+  .pair .panel{min-height:0}.pair .panel:last-child{margin-top:0}
+  .tall{height:560px;margin-inline:-12px}
+  .tall .pic{background:url(assets/glass/delta.webp) 74% 0/cover}
+  .tall ol{inset:auto 14px 14px}
+  .facts li{grid-template-columns:1fr;gap:4px}
+  .card{padding:36px 20px 22px}
+  .end{padding:0 12px 12px}
+  .end form{grid-template-columns:1fr}
+  footer>:last-child{margin-left:0}
+  footer nav a{padding-block:8px}
+}
+@media (prefers-reduced-motion:no-preference){
+  @keyframes rise{from{opacity:0;transform:translateY(20px)}}
+  @keyframes settle{from{transform:scale(1.05)}}
+  .hero .pic{animation:settle 1400ms var(--out) backwards}
+  .say>*{animation:rise 700ms var(--out) backwards;animation-delay:calc(var(--i)*80ms)}
+  .float>*{animation:rise 800ms var(--out) backwards}
+  .p1>*{animation-delay:500ms}.p2>*{animation-delay:650ms}
+  .float{transition:translate .5s var(--out)}
+  .fresh{animation:fresh 450ms var(--out)}
+  @keyframes fresh{from{opacity:0;transform:translateY(8px)}}
+  .late{transition:opacity .7s var(--out),transform .7s var(--out)}
+  .late.wait{opacity:0;transform:translateY(24px)}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,::details-content{transition:none!important}}
+</style>
+</head>
+<body>
+<script>document.documentElement.classList.add('js')</script>
+<a class="skip" href="#main">Skip to the page</a>
+<header class="nav clear">
+  <a class="brand" href="#top" aria-label="Relay, top of page"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" aria-hidden="true"><path d="M2 3c5 0 5 8 9 8h9M2 11h9M2 19c5 0 5-8 9-8"/></svg>Relay</a>
+  <nav class="links" id="links" aria-label="Main"><a href="#screens">Two screens</a><a href="#phone">On your phone</a><a href="#questions">Questions</a></nav>
+  <button class="burger" type="button" aria-expanded="false" aria-controls="links">Menu</button>
+  <a class="btn" href="#start">Start</a>
+</header>
+
+<main id="main">
+<div class="scene hero" id="top">
+  <div class="pic"></div>
+  <div class="say">
+    <h1 style="--i:0">Many streams, one&nbsp;inbox.</h1>
+    <p style="--i:1">Everything sent to help@ arrives in one place, and every message leaves with one person’s name on it.</p>
+    <div class="acts" style="--i:2"><a class="btn" href="#start">Share an address</a><a class="btn clear" href="#screens">See it from both sides</a></div>
+  </div>
+  <div class="float p1"><div class="panel milk" role="img" aria-label="Example: the help@ list. Three messages belong to Jonas, Tom and Mia.">
+    <div class="top"><b>help@</b><span class="count" id="count">2 need a name</span></div>
+    <div class="row"><span>Copy of the March invoice<small>Lena Fischer</small></span><span class="who"><i>J</i>Jonas</span></div>
+    <div class="row"><span>Quote for twelve chairs<small>Studio Okafor</small></span><span class="who"><i class="t">T</i>Tom</span></div>
+    <div class="row"><span>Where is my order?<small>Sam Reyes</small></span><span id="claim" class="who free">Free</span></div>
+    <div class="row"><span>Open on Monday?<small>Ruth Alder</small></span><span class="who free">Free</span></div>
+  </div></div>
+  <div class="float p2"><div class="panel milk" role="img" aria-label="Example: Sam asks where an order is. Mia writes the answer and it is sent from help@.">
+    <div class="top"><b>Where is my order?</b><span id="owner" class="who"><i class="m">M</i>Mia</span></div>
+    <p style="font-weight:400">Hi, I ordered a lamp last Tuesday and have not heard anything since. Has it left yet?</p>
+    <div class="write" id="answer">Hello Sam, it left this morning and should be with you on Thursday. I have put the tracking link below.</div>
+    <div class="foot"><span id="state">Mia is writing. Tom can see that.</span><span class="send" id="send">Send</span></div>
+  </div></div>
+</div>
+
+<section class="plain" id="screens" style="padding-bottom:0">
+  <div class="wrap intro"><h2>The same message, seen by two&nbsp;people.</h2><p>Most mix-ups happen because you cannot see what a colleague is doing. Step through one message and watch both screens.</p></div>
+  <div class="scene stage">
+    <div class="pic"></div>
+    <div class="seg milk" role="group" aria-label="Moment"><i></i><button type="button" aria-pressed="false">Arrives</button><button type="button" aria-pressed="true">Claimed</button><button type="button" aria-pressed="false">Answered</button></div>
+    <div class="pair" aria-live="polite">
+      <div class="panel milk late"><div class="top"><h3>Mia’s screen</h3><span class="who" data-k="tag"><i class="m">M</i>Mia</span></div><p class="cap">Sam Reyes: Has my order left yet?</p><div class="write" data-k="a">Hello Sam, it left this morning and</div><div class="foot"><span data-k="an">You have it.</span><span class="send" data-k="ab">Send</span></div></div>
+      <div class="panel milk late"><div class="top"><h3>Tom’s screen</h3><span class="who" data-k="tag"><i class="m">M</i>Mia</span></div><p class="cap">Sam Reyes: Has my order left yet?</p><div class="write" data-k="b">Mia is writing: “Hello Sam, it left this morning and”</div><div class="foot"><span data-k="bn">Held, so Sam gets one answer.</span><span class="send off" data-k="bb">Send</span></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="plain wrap quiet" id="phone">
+  <div class="scene tall">
+    <div class="pic"></div>
+    <p class="clock" aria-hidden="true">17:42</p>
+    <ol aria-label="Example notifications">
+      <li class="note milk late"><b>Jonas asks you</b><span>now</span><p>Do we still have the grey one? A customer is waiting for me.</p></li>
+      <li class="note milk late"><b>Back with the team</b><span>16:05</span><p>“Quote for twelve chairs” has been quiet for two days.</p></li>
+    </ol>
+  </div>
+  <div>
+    <h2>Your phone stays quiet unless it is about&nbsp;you.</h2>
+    <ul class="facts">
+      <li><b>It rings when</b><span>a message is given to you, a colleague asks you something, or one of yours has gone quiet.</span></li>
+      <li><b>It does not when</b><span>new mail arrives, somebody else answers, or you said you are off today.</span></li>
+      <li><b>You can</b><span>take a message, hand it on or answer it in full. The phone is not a smaller copy that sends you back to your desk.</span></li>
+    </ul>
+  </div>
+</section>
+
+<section class="plain wrap ask" id="questions">
+  <h2>Before you share an&nbsp;address</h2>
+  <div>
+    <details open name="q"><summary>Do our customers notice anything?</summary><p>No. They write to the address they know and get an ordinary email back from it, signed by the person who wrote it.</p></details>
+    <details name="q"><summary>What happens when somebody is away?</summary><p>They say so in Relay. Their open messages go back to the team until they return, with everything written so far.</p></details>
+    <details name="q"><summary>Can we talk about a message without the customer seeing it?</summary><p>Yes. Notes sit beside the message, look different from replies and are never sent.</p></details>
+    <details name="q"><summary>How do we leave?</summary><p>Export every message as ordinary mail files and point the address back to where it was.</p></details>
+  </div>
+</section>
+
+<div class="scene end" id="start">
+  <div class="pic"></div>
+  <div class="card milk late"><h2>Bring one address. See how it&nbsp;feels.</h2><p>Pick the one that more than one of you answers today.</p>
+    <form><label for="mail">Shared address</label><input id="mail" type="email" required autocomplete="email" placeholder="help@your-team.example"><button class="btn" type="submit">Share it</button><output></output></form></div>
+  <footer class="milk"><span>Relay, a shared inbox for small teams</span><nav aria-label="Footer"><a href="#screens">Two screens</a><a href="#phone">On your phone</a><a href="#questions">Questions</a></nav><span>Relay is a made-up product and this page is a design example. Picture: Yukon Delta, USGS and NASA.</span></footer>
+</div>
+</main>
+
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)]
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches
+
+/* navbar: phone menu, and milk instead of clear once it leaves a picture */
+const nav=$('.nav'),burger=$('.burger'),links=$('.links')
+const menu=o=>{links.classList.toggle('open',o);burger.setAttribute('aria-expanded',o);burger.textContent=o?'Close':'Menu'}
+burger.onclick=()=>menu(!links.classList.contains('open'));links.onclick=()=>menu(false)
+addEventListener('keydown',e=>{if(e.key==='Escape'&&links.classList.contains('open')){menu(false);burger.focus()}})
+const over=()=>nav.classList.toggle('over',scrollY>40)
+addEventListener('scroll',over,{passive:true});over()
+
+/* one message, three moments */
+const M='<i class="m">M</i>Mia',FREE='Free'
+const STEPS=[
+ {tag:FREE,a:'Nobody has answered yet.',an:'Both of you see it.',ab:'Take it',b:'Nobody has answered yet.',bn:'Both of you see it.',bb:'Take it'},
+ {tag:M,a:'Hello Sam, it left this morning and',an:'You have it.',ab:'Send',b:'Mia is writing: “Hello Sam, it left this morning and”',bn:'Held, so Sam gets one answer.',bb:'Send'},
+ {tag:M,a:'Hello Sam, it left this morning and should be with you on Thursday.',an:'Sent from help@.',ab:'Sent',b:'Hello Sam, it left this morning and should be with you on Thursday.',bn:'Nothing left for you to do.',bb:'Closed'}]
+const seg=$$('.seg button')
+const put=(el,html)=>{if(el.innerHTML===html)return;el.innerHTML=html;if(!calm){el.classList.remove('fresh');void el.offsetWidth;el.classList.add('fresh')}}
+const go=i=>{$('.seg').style.setProperty('--at',i);seg.forEach((b,n)=>b.setAttribute('aria-pressed',n===i));const s=STEPS[i]
+  $$('[data-k]').forEach(el=>{const k=el.dataset.k;put(el,s[k]);if(k==='tag')el.classList.toggle('free',i===0)
+    if(k==='ab')el.classList.toggle('off',i===2);if(k==='bb')el.classList.toggle('off',i>0)})}
+let own=false;seg.forEach((b,i)=>b.onclick=()=>{own=true;go(i)})
+
+if(!calm){
+  /* the hero plays its message once: free, claimed, written, sent */
+  const claim=$('#claim'),owner=$('#owner'),answer=$('#answer'),state=$('#state'),send=$('#send'),count=$('#count'),text=answer.textContent
+  answer.style.minHeight=answer.offsetHeight+'px'
+  owner.innerHTML=FREE;owner.classList.add('free');answer.textContent='';state.textContent='Nobody has this yet.';send.textContent='Take it'
+  const at=(ms,f)=>setTimeout(f,ms)
+  at(2300,()=>{for(const el of [claim,owner]){el.classList.remove('free');put(el,M)}put(count,'1 needs a name');put(state,'Mia is writing. Tom can see that.');put(send,'Send')})
+  const words=text.split(' ');words.forEach((_,i)=>at(2900+i*110,()=>answer.textContent=words.slice(0,i+1).join(' ')))
+  at(3500+words.length*110,()=>{put(state,'Sent from help@, signed Mia.');put(send,'Sent');send.classList.add('off')})
+
+  /* panels shift a few pixels against the picture */
+  const hero=$('.hero');if(matchMedia('(hover:hover)').matches){
+    hero.onpointermove=e=>{hero.style.setProperty('--mx',(e.clientX/innerWidth*2-1).toFixed(3));hero.style.setProperty('--my',(e.clientY/innerHeight*2-1).toFixed(3))}
+    hero.onpointerleave=()=>{hero.style.setProperty('--mx',0);hero.style.setProperty('--my',0)}}
+
+  /* later panels arrive as they are reached */
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.remove('wait');io.unobserve(e.target)}}),{threshold:.15})
+  for(const el of $$('.late'))if(el.getBoundingClientRect().top>innerHeight){el.classList.add('wait');io.observe(el)}
+  /* and the two screens walk through the message once, unless you take over */
+  new IntersectionObserver((es,o)=>{if(!es[0].isIntersecting)return;o.disconnect();if(own)return;go(0);[1,2].forEach(i=>setTimeout(()=>own||go(i),i*2600))},{threshold:.55}).observe($('.pair'))
+}
+$('form').onsubmit=e=>{e.preventDefault();$('output').textContent='This is a design example, so nothing was sent.'}
+</script>
+</body>
+</html>

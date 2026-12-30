@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Relay: who’s got this?</title>
+<meta name="description" content="Relay is a shared inbox for small teams. It settles one question all day long: who’s got this?">
+<link rel="icon" href="assets/kinetic-type/icon.svg" type="image/svg+xml">
+<style>
+@font-face{font-family:Anybody;src:url(fonts/Anybody-900-wdth.woff2) format("woff2");font-weight:900;font-stretch:50% 150%;font-display:swap}
+@font-face{font-family:"Instrument Sans";src:url(fonts/InstrumentSans-400-600.woff2) format("woff2");font-weight:400 600;font-display:swap}
+:root{--pink:#FFA3D1;--green:#07472C;--yellow:#FFE135;--ink:#07472C;--ground:#FFA3D1;--gap:24px;--bar:68px}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth;scroll-padding-top:0;-webkit-text-size-adjust:100%}
+body{background:var(--pink);color:var(--green);font:400 16px/1.5 "Instrument Sans",Arial,sans-serif;font-synthesis:none;overflow-x:clip}
+a{color:inherit}ul{list-style:none;padding:0}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid currentColor;outline-offset:4px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.skip{position:fixed;left:-999px;top:0;background:var(--yellow);color:var(--green);padding:12px 16px;z-index:9}.skip:focus{left:0}
+.pink{--ink:var(--green);--ground:var(--pink);background:var(--ground);color:var(--ink)}
+.green{--ink:var(--pink);--ground:var(--green);background:var(--ground);color:var(--ink)}
+
+/* letters. A row always fills its width: the letters share it out between them through the font's width axis */
+.row{display:flex;justify-content:space-between;white-space:nowrap}
+.word{font-family:Anybody,Impact,sans-serif;font-weight:900;text-transform:uppercase;display:flex;position:relative;height:.71em;line-height:.71em;overflow:clip;overflow-clip-margin:.01em}
+.word b{display:block;font-weight:900;font-stretch:var(--d,100%);transform-origin:0 100%;position:relative;top:.0585em}
+
+.nav{position:sticky;top:0;z-index:5;background:var(--ground);color:var(--ink);transition:background .16s steps(2),color .16s steps(2)}
+.nav>div{height:var(--bar);display:flex;align-items:center;gap:8px;padding-inline:var(--gap)}
+.brand{font:900 26px/1 Anybody,Impact,sans-serif;font-stretch:125%;text-transform:uppercase;text-decoration:none;margin-right:auto;transition:font-stretch .3s cubic-bezier(.22,1,.36,1)}
+.links{display:flex;gap:4px}
+.links a{padding:10px 14px;text-decoration:none;font-weight:500}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 20px;background:var(--yellow);color:var(--green);border:0;font-weight:600;text-decoration:none;cursor:pointer;transition:background .16s,color .16s}
+.btn:active{background:#fff}
+.burger,.stop{background:none;border:0;cursor:pointer;font-weight:500;min-height:44px;padding:0 10px}
+.burger{display:none}
+@media (hover:hover){.brand:hover{font-stretch:150%}.links a:hover,.stop:hover{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:5px}.btn:hover{background:var(--ink);color:var(--ground)}}
+
+/* first screen */
+.hero{min-height:calc(100svh - var(--bar));display:flex;flex-direction:column;justify-content:space-between;gap:40px;padding:12px var(--gap) var(--gap)}
+.corner{display:flex;justify-content:space-between;align-items:flex-start;gap:32px}
+.corner p{font-size:20px;line-height:1.4;max-width:25em}
+.corner div{display:flex;align-items:center;gap:12px;flex:none}
+.stop{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}
+.corner .btn{min-height:56px;padding:0 28px;font-size:18px}
+.big{font-size:23.6vw;cursor:default;transform-origin:0 100%}
+.js .nav.first .btn{display:none}
+.big .row+.row{margin-top:.075em}
+.big .word+.word{margin-left:.17em}
+
+/* once, not twice */
+.js .scene{height:240svh}
+.end .big{transform-origin:0 0}
+.pin{position:sticky;top:0;height:100svh;padding:calc(var(--bar) + 8px) var(--gap) var(--gap);display:flex;flex-direction:column;justify-content:space-between;gap:20px}
+.squash{flex:1;position:relative;font-size:25vw;min-height:0;overflow:clip}
+.squash .row{position:absolute;left:0;right:0}
+.squash .row:first-child{top:0;transform-origin:0 0;transform:scaleY(.22)}
+.squash .row:last-child{bottom:0;transform-origin:0 100%;transform:scaleY(1.9)}
+.pin p{font-size:20px;line-height:1.4;max-width:30em;margin-left:auto}
+
+/* addresses */
+.list{padding:120px 0 0}
+.list>p{padding:0 var(--gap) 40px;font-size:20px;line-height:1.4;max-width:34em}
+.list li{border-top:3px solid var(--green);display:grid;grid-template-columns:1fr 20em;align-items:center;gap:24px;padding:18px var(--gap) 16px;transition:background .16s,color .16s}
+.list li:last-child{border-bottom:3px solid var(--green)}
+.list h3{font:900 clamp(56px,11.4vw,184px)/.76 Anybody,Impact,sans-serif;font-stretch:62%;text-transform:uppercase;transition:font-stretch .5s cubic-bezier(.22,1,.36,1)}
+.list li.on{background:var(--green);color:var(--pink)}
+.list li.on h3{font-stretch:118%}
+
+/* the dull part */
+.dull{padding:140px var(--gap);display:grid;grid-template-columns:5fr 7fr;gap:48px}
+.dull h2{font:900 clamp(48px,6.4vw,104px)/.82 Anybody,Impact,sans-serif;font-stretch:75%;text-transform:uppercase;position:sticky;top:110px;align-self:start}
+.dull dl>div{display:grid;grid-template-columns:10em 1fr;gap:8px 24px;padding:20px 0 24px;border-top:3px solid var(--green)}
+.dull dt{font-weight:600;font-size:18px}.dull dd{margin:0;max-width:34em;font-size:18px;line-height:1.5}
+
+/* closing */
+.end{padding:120px var(--gap) var(--gap);min-height:100svh;display:flex;flex-direction:column;justify-content:space-between;gap:56px}
+.end form{display:grid;grid-template-columns:1fr auto;max-width:760px;border-bottom:3px solid var(--pink)}
+.end label{grid-column:1/-1;font-size:20px}
+.end input{border:0;background:none;height:76px;font-size:clamp(20px,2.6vw,34px);min-width:0;padding:0}
+.end input::placeholder{color:#DE92BA;opacity:1}
+.end input:focus-visible{outline-offset:-3px}
+.end .btn{min-height:76px;padding:0 36px;font-size:18px}
+.end output{grid-column:1/-1}.end output:not(:empty){padding:12px 0}
+footer{display:flex;flex-wrap:wrap;gap:12px 32px;padding:20px var(--gap) 32px;font-size:14px}
+footer nav{display:flex;gap:20px}
+footer p:last-child{margin-left:auto;max-width:36em}
+footer a{text-underline-offset:4px}
+
+@media (max-width:760px){
+  :root{--gap:14px;--bar:60px}
+  .brand{font-size:22px}
+  .burger{display:block}
+  .js .links{display:none}
+  .js .links.open{display:flex;flex-direction:column;position:absolute;top:100%;left:0;right:0;height:calc(100dvh - 100%);background:var(--ground);padding:8px var(--gap)}
+  .js .links.open a{font:900 17vw/1 Anybody,Impact,sans-serif;font-stretch:62%;text-transform:uppercase;padding:12px 0;border-top:3px solid}
+  html:not(.js) .nav>div{height:auto;flex-wrap:wrap}html:not(.js) .burger{display:none}
+  .hero{gap:28px;justify-content:space-between}
+  .big{font-size:37vw}
+  .big .row{flex-wrap:wrap}
+  .word b{font-stretch:var(--m,62%)}
+  .big .row .word{width:100%}
+  .big .word+.word{margin:.075em 0 0}
+  .corner{flex-direction:column;gap:20px}
+  .corner p,.pin p{font-size:18px}
+  .squash{font-size:37vw}
+  .list{padding-top:88px}
+  .list li{grid-template-columns:1fr;gap:12px;padding-block:16px 18px}
+  .list h3{font-size:20vw}
+  .list li.on h3{font-stretch:92%}
+  .dull{grid-template-columns:1fr;padding-block:96px;gap:32px}
+  .dull h2{position:static;font-size:17vw}
+  .dull dl>div{grid-template-columns:1fr}
+  .end{padding-top:96px}
+  .end .btn{padding:0 22px}
+  footer p:last-child{margin-left:0}
+  footer nav a{padding-block:10px}
+}
+@media (prefers-reduced-motion:no-preference){
+  @keyframes up{from{transform:translateY(105%)}}
+  .big b{animation:up 620ms cubic-bezier(.22,1,.36,1) backwards;animation-delay:calc(var(--i)*40ms)}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}.js .scene{height:auto}.stop{display:none}}
+html:not(.js) .stop{display:none}
+</style>
+</head>
+<body>
+<script>document.documentElement.classList.add('js')</script>
+<a class="skip" href="#main">Skip to the page</a>
+<header class="nav pink"><div>
+  <a class="brand" href="#top">Relay</a>
+  <nav class="links" id="links" aria-label="Main"><a href="#once">Once</a><a href="#addresses">Addresses</a><a href="#dull">Details</a></nav>
+  <button class="burger" type="button" aria-expanded="false" aria-controls="links">Menu</button>
+  <a class="btn" href="#start">Start</a>
+</div></header>
+<main id="main">
+<div class="hero pink" id="top" data-ground="pink">
+  <div class="corner">
+    <p>The question that eats a small team’s morning. Relay is a shared inbox that answers it: every message to help@ carries the name of the one person who has it.</p>
+    <div><button class="stop" type="button">Hold still</button><a class="btn" href="#start">Settle it</a></div>
+  </div>
+  <h1 class="big"><span class="vh">Who’s got this?</span>
+    <span class="row" aria-hidden="true"><span class="word" id="who" style="--d:115%;--m:68%"><b>W</b><b>H</b><b>O</b><b>’</b><b>S</b></span></span>
+    <span class="row" aria-hidden="true"><span class="word" style="--d:72%;--m:113%"><b>G</b><b>O</b><b>T</b></span><span class="word" style="--d:72%;--m:77%"><b>T</b><b>H</b><b>I</b><b>S</b><b id="mark">?</b></span></span>
+  </h1>
+</div>
+
+<section class="scene green" id="once" data-ground="green" aria-labelledby="t1">
+  <div class="pin">
+    <h2 class="vh" id="t1">Answered once, not twice.</h2>
+    <div class="squash" aria-hidden="true">
+      <div class="row"><span class="word" style="--d:110%;--m:72%"><b>T</b><b>W</b><b>I</b><b>C</b><b>E</b></span></div>
+      <div class="row"><span class="word" style="--d:130%;--m:85%"><b>O</b><b>N</b><b>C</b><b>E</b></span></div>
+    </div>
+    <p>Two people pick up the same question and the customer gets two different answers. In Relay the second person sees who is already writing, and the second reply cannot be sent.</p>
+  </div>
+</section>
+
+<section class="list pink" id="addresses" data-ground="pink">
+  <h2 class="vh">Addresses you can share</h2>
+  <p>Any address that belongs to more than one person. Start with the one that causes the most “did you reply to them?”</p>
+  <ul>
+    <li><h3>Help@</h3><p>Questions from customers. The one nearly everybody starts with.</p></li>
+    <li><h3>Orders@</h3><p>Changes, returns and “where is it?”, each with one name on it.</p></li>
+    <li><h3>Jobs@</h3><p>Applications, so that every person who applied hears back.</p></li>
+    <li><h3>Bills@</h3><p>Invoices that three people have seen and nobody has paid.</p></li>
+  </ul>
+</section>
+
+<section class="dull pink" id="dull" data-ground="pink">
+  <h2>Now the dull part</h2>
+  <dl>
+    <div><dt>Getting mail in</dt><dd>You forward the address to Relay once. Customers keep writing to the address they know.</dd></div>
+    <div><dt>Taking a message</dt><dd>Press “Got it” and your name is on it. Nobody else has to ask, and nobody else can reply over you.</dd></div>
+    <div><dt>Asking a colleague</dt><dd>Write a note beside the message. The customer never sees notes.</dd></div>
+    <div><dt>Quiet messages</dt><dd>Two days without an answer and the message goes back to everyone, at the top of the list.</dd></div>
+    <div><dt>Days off</dt><dd>Say when you are away. What you had goes back to the team for that time.</dd></div>
+    <div><dt>Leaving</dt><dd>Export everything as ordinary mail files. No call with anybody needed.</dd></div>
+  </dl>
+</section>
+
+<section class="end green" id="start" data-ground="green">
+  <h2 class="big"><span class="vh">You’ve got this.</span>
+    <span class="row" aria-hidden="true"><span class="word" style="--d:106%;--m:65%"><b>Y</b><b>O</b><b>U</b><b>’</b><b>V</b><b>E</b></span></span>
+    <span class="row" aria-hidden="true"><span class="word" style="--d:78%;--m:113%"><b>G</b><b>O</b><b>T</b></span><span class="word" style="--d:78%;--m:89%"><b>T</b><b>H</b><b>I</b><b>S</b><b>.</b></span></span>
+  </h2>
+  <form><label for="mail">Which address do you share?</label><input id="mail" type="email" required autocomplete="email" placeholder="help@your-team.example"><button class="btn" type="submit">Start</button><output></output></form>
+</section>
+</main>
+<footer class="green" data-ground="green"><p>Relay, a shared inbox for small teams.</p><nav aria-label="Footer"><a href="#once">Once</a><a href="#addresses">Addresses</a><a href="#dull">Details</a></nav><p>Relay is a made-up product. This page is a design example, and nothing you type here is sent.</p></footer>
+
+<script>
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)]
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,phone=matchMedia('(max-width:760px)')
+
+/* navbar: phone menu, and it takes the colour of the section under it */
+const nav=$('.nav'),burger=$('.burger'),links=$('.links')
+const menu=o=>{links.classList.toggle('open',o);burger.setAttribute('aria-expanded',o);burger.textContent=o?'Close':'Menu'}
+burger.onclick=()=>menu(!links.classList.contains('open'));links.onclick=()=>menu(false)
+addEventListener('keydown',e=>{if(e.key==='Escape'&&links.classList.contains('open')){menu(false);burger.focus()}})
+const grounds=$$('[data-ground]')
+const tint=()=>{nav.classList.toggle('first',scrollY<innerHeight*.4);const g=grounds.findLast(s=>s.getBoundingClientRect().top<=34)?.dataset.ground??'pink';if(!nav.classList.contains(g)){nav.classList.remove('pink','green');nav.classList.add(g)}}
+
+/* how wide each letter is, per em, at nine widths of the font */
+const AT=[50,62.5,75,87.5,100,112.5,125,137.5,150],WIDE={}
+const measure=chars=>{const box=document.createElement('div');box.style.cssText='position:absolute;visibility:hidden;white-space:nowrap;font:900 200px Anybody'
+  document.body.append(box);const jobs=[]
+  for(const c of chars)if(!WIDE[c]){WIDE[c]=[];for(const a of AT){const s=document.createElement('span');s.style.cssText=`font-stretch:${a}%;display:inline-block`;s.textContent=c;box.append(s);jobs.push([c,s])}}
+  for(const [c,s] of jobs)WIDE[c].push(s.getBoundingClientRect().width/200);box.remove()}
+const em=(c,st)=>{const i=Math.min(7,Math.max(0,Math.floor((st-50)/12.5))),t=(st-50)/12.5-i,w=WIDE[c];return w[i]+(w[i+1]-w[i])*t}
+/* share the row out: find the one offset at which all letters together are exactly as wide as the row */
+const LOW=58
+const share=(chars,extra,room)=>{let lo=LOW-70,hi=150;const at=(k,i)=>Math.min(150,Math.max(LOW,k+extra[i]))
+  for(let n=0;n<14;n++){const k=(lo+hi)/2;let w=0;for(let i=0;i<chars.length;i++)w+=em(chars[i],at(k,i));w>room?hi=k:lo=k}
+  return chars.map((_,i)=>at(lo,i))}
+class Row{ // letters of one visual line
+  constructor(words){this.words=words;this.bs=words.flatMap(w=>[...w.children]);this.size()}
+  size(){const r=this.words[0].closest('.row'),f=parseFloat(getComputedStyle(r).fontSize);this.room=r.clientWidth/f-(this.words.length-1)*.17}
+  set(extra){const cs=this.bs.map(b=>b.textContent),st=share(cs,extra,this.room);let w=0
+    this.bs.forEach((b,i)=>{b.style.fontStretch=st[i].toFixed(1)+'%';w+=em(cs[i],st[i])})
+    const s=this.room/w;for(const x of this.words)x.style.transform=this.words.length===1&&Math.abs(s-1)>.004?`scaleX(${s})`:'',x.style.transformOrigin='0 0'}
+}
+const rowsOf=el=>$$('.row',el).flatMap(r=>{const w=$$('.word',r);return phone.matches&&el.matches('.big')?w.map(x=>new Row([x])):[new Row(w)]})
+const flat=n=>new Array(n).fill(0)
+
+const boot=()=>{
+  measure('WHO’SGTI?.YUVENCMAL')
+  const big=$('.hero .big'),end=$('.end .big'),sq=$('.squash')
+  let hero,last,scene
+  $$('b',big).forEach((b,i)=>b.style.setProperty('--i',i))
+
+  /* the wide letter is the baton: it runs through the headline, or follows the pointer */
+  const count=()=>hero.reduce((n,r)=>n+r.bs.length,0)
+  const baton=(rows,pos,amp)=>{let n=0;for(const r of rows){r.set(r.bs.map((_,i)=>amp*Math.exp(-((n+i-pos)**2)/.9)));n+=r.bs.length}}
+  const lay=()=>{hero=rowsOf(big);last=rowsOf(end);scene=rowsOf(sq);for(const r of [...hero,...last,...scene])r.set(flat(r.bs.length))
+    /* the headline grows upwards into whatever height the screen has left */
+    const spare=big.offsetTop-$('.corner').offsetTop-$('.corner').offsetHeight-36;big.style.transform=`scaleY(${Math.min(1.6,Math.max(1,1+spare/big.offsetHeight))})`}
+  lay()
+
+  /* TWICE is pressed flat by ONCE as you scroll */
+  const box=$('.scene'),[top_,low]=$$('.row',sq)
+  const press=()=>{const r=box.getBoundingClientRect(),run=r.height-innerHeight,p=calm||run<50?1:Math.min(1,Math.max(0,(-r.top/run-.06)/.72))
+    if(r.top>innerHeight||r.bottom<0)return
+    const H=sq.clientHeight,cap=.71*parseFloat(getComputedStyle(sq).fontSize),gap=14,room=H-gap,e=p*p*(3-2*p),a=.07+.86*(1-e)
+    top_.style.transform=`scaleY(${room*a/cap})`;low.style.transform=`scaleY(${room*(1-a)/cap})`}
+  const onScroll=()=>{tint();press()}
+  addEventListener('scroll',onScroll,{passive:true});onScroll()
+  let w=innerWidth;addEventListener('resize',()=>{if(innerWidth!==w){w=innerWidth;lay()}press()})
+
+  /* rows of addresses widen in turn */
+  const items=$$('.list li'),on=li=>items.forEach(i=>i.classList.toggle('on',i===li))
+  if(matchMedia('(hover:hover)').matches){items.forEach(li=>li.onpointerenter=()=>on(li));on(items[0])}
+  else{const io=new IntersectionObserver(es=>es.forEach(e=>e.isIntersecting&&on(e.target)),{rootMargin:'-42% 0px -42% 0px'});items.forEach(li=>io.observe(li))}
+
+  if(calm)return
+  const NAMES=['MIA','WHO','TOM','WHO','ANA','WHO'];let turn=0,held=false,seen=true,over=null,at=-3,now=-3,amp=0,wait=1500,prev=0
+  const stop=$('.stop');stop.onclick=()=>{held=!held;stop.textContent=held?'Move again':'Hold still';if(!held){prev=0;requestAnimationFrame(frame)}}
+  new IntersectionObserver(([e])=>{const was=seen;seen=e.isIntersecting;if(seen&&!was){prev=0;requestAnimationFrame(frame)}}).observe(big)
+  const swap=async()=>{const name=NAMES[turn++%NAMES.length],who=$('#who'),mark=$('#mark'),out=[...who.children].slice(0,3)
+    const go=(b,c,d)=>b.animate([{transform:'none'},{transform:'translateY(-108%)'}],{duration:240,delay:d,easing:'cubic-bezier(.5,0,.9,.4)',fill:'forwards'}).finished.then(a=>{b.textContent=c;baton(hero,now,amp)
+      b.animate([{transform:'translateY(108%)'},{transform:'none'}],{duration:420,easing:'cubic-bezier(.22,1,.36,1)'});a.cancel()})
+    await Promise.all([...out.map((b,i)=>go(b,name[i],i*40)),go(mark,name==='WHO'?'?':'.',200)])}
+  const frame=t=>{if(held||!seen)return
+    const dt=prev?Math.min(50,t-prev):16;prev=t
+    if(over!==null){amp+=(74-amp)*.12;now+=(over-now)*.16}
+    else if(wait>0){wait-=dt;amp+=(0-amp)*.1;if(wait<=0){at=now=-2}}
+    else{at+=dt/190;now=at;amp+=(74-amp)*.12;if(at>count()+1.5){wait=2100;swap()}}
+    baton(hero,now,amp);requestAnimationFrame(frame)}
+  if(matchMedia('(hover:hover)').matches){
+    big.onpointermove=e=>{let n=0,best=0,near=1e9;for(const r of hero)for(const b of r.bs){const q=b.getBoundingClientRect(),d=Math.abs(e.clientX-q.x-q.width/2)+3*Math.max(0,q.top-e.clientY,e.clientY-q.bottom);if(d<near){near=d;best=n}n++}over=best}
+    big.onpointerleave=()=>{over=null;wait=1200}}
+  /* start once the letters have risen */
+  setTimeout(()=>requestAnimationFrame(frame),1100)
+}
+document.fonts.load('900 100px Anybody').then(boot)
+$('form').onsubmit=e=>{e.preventDefault();$('output').textContent='This is a design example, so nothing was sent.'}
+</script>
+</body>
+</html>

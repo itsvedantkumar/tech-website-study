@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Relay: the shared inbox, since 1668</title>
+<meta name="description" content="Relay is a shared inbox for small teams: one address, several people, and a name on every letter.">
+<meta name="theme-color" content="#FFFFFF">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23A63A26'/%3E%3Cpath d='M12.5 23V9h4.6a4.4 4.4 0 0 1 .9 8.700L21.500 23M12.500 17.500H17' fill='none' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/Newsreader-display-300-500.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:Newsreader;src:url(fonts/Newsreader-display-300-500.woff2) format("woff2");font-weight:300 500;font-display:swap}
+@font-face{font-family:"Hanken Grotesk";src:url(fonts/HankenGrotesk-400-600.woff2) format("woff2");font-weight:400 600;font-display:swap}
+:root{
+  --paper:#FFFFFF;--text:#1F1D1A;--quiet:#645F57;--rule:#DDD8CF;
+  --curtain:#171D20;--curtain-text:#F1EDE4;--curtain-quiet:#ABB0AE;--wax:#A63A26;
+  --gutter:clamp(20px,5.5vw,80px);
+  --h1:clamp(2.875rem,1.7rem + 5vw,6.25rem);--h2:clamp(2.375rem,1.8rem + 2.4vw,4rem);--h3:clamp(1.625rem,1.45rem + .75vw,2.125rem);
+  --lead:clamp(1.0625rem,1rem + .25vw,1.25rem);
+  --out:cubic-bezier(.22,1,.36,1);
+}
+*{box-sizing:border-box;margin:0}
+html{scroll-padding-top:96px;-webkit-text-size-adjust:100%}
+body{font:400 1rem/1.55 "Hanken Grotesk",sans-serif;color:var(--text);background:var(--paper);font-synthesis:none;-webkit-font-smoothing:antialiased;overflow-x:clip}
+h1,h2,h3,.serif{font-family:Newsreader,serif;font-weight:400;letter-spacing:-.03em;line-height:1.03;text-wrap:balance}
+h1{font-size:var(--h1);font-weight:350}h2{font-size:var(--h2);line-height:1.06}h3{font-size:var(--h3);line-height:1.15;letter-spacing:-.02em}
+p{text-wrap:pretty}
+a{color:inherit}img{display:block}ul{list-style:none;padding:0}
+:focus-visible{outline:2px solid var(--wax);outline-offset:3px;border-radius:3px}
+.skip{position:fixed;left:16px;top:-60px;z-index:20;background:var(--text);color:#fff;padding:10px 16px}
+.skip:focus{top:16px}
+.btn{display:inline-flex;align-items:center;justify-content:center;height:50px;padding:0 24px;border:0;border-radius:4px;background:var(--text);color:#fff;font:500 1rem/1 "Hanken Grotesk",sans-serif;text-decoration:none;cursor:pointer;transition:background 160ms,scale 100ms}
+.btn:active{scale:.98}
+.btn.small{height:40px;padding:0 16px;font-size:.9375rem}
+.link{display:inline-flex;align-items:center;min-height:44px;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.3em;text-decoration-color:rgb(31 29 26 / .4);transition:text-decoration-color 160ms}
+@media (hover:hover){.btn:hover{background:#45413b}.link:hover{text-decoration-color:currentColor}}
+
+/* navbar */
+.nav{position:sticky;top:0;z-index:10;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;height:76px;padding:0 var(--gutter)}
+.nav::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--paper);border-bottom:1px solid var(--rule)}
+@supports (animation-timeline:scroll()){.nav::before{animation:fade linear both;animation-timeline:scroll();animation-range:0 100px}}
+@keyframes fade{from{opacity:0}}
+.brand{display:inline-flex;align-items:center;justify-self:center;font:400 1.875rem/1 Newsreader,serif;letter-spacing:-.04em;text-decoration:none}
+.nav ul{display:flex;gap:28px}
+.nav li a{display:flex;align-items:center;height:44px;font-size:.9375rem;text-decoration:none;color:var(--quiet);transition:color 160ms}
+.nav li a:hover{color:var(--text)}
+.nav>.btn{justify-self:end}
+.icon{display:grid;place-items:center;width:44px;height:44px;border:0;background:none;color:inherit;cursor:pointer}
+.nav>.menu-btn{display:none;margin-left:-11px}
+#menu{position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;border:0;padding:92px var(--gutter) 32px;background:var(--paper);color:var(--text)}
+#menu li a{display:block;padding:16px 0;font:400 2.25rem/1.1 Newsreader,serif;letter-spacing:-.03em;text-decoration:none;border-bottom:1px solid var(--rule)}
+#menu .btn{width:100%;margin-top:32px}
+#menu .close{position:absolute;left:calc(var(--gutter) - 11px);top:10px}
+
+/* opening */
+.open{position:relative;overflow-x:clip;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:min(860px,calc(100svh - 76px));margin-top:0;padding:24px var(--gutter) 88px;text-align:center}
+.open h1{position:relative;z-index:2}
+.open h1 span{display:block;overflow:clip;padding:.06em .08em .2em;margin-bottom:-.2em}
+.open h1 i{display:block;font-style:normal}
+.open>p{position:relative;z-index:2;max-width:29rem;margin-top:26px;font-size:var(--lead);color:var(--quiet)}
+.open .act{position:relative;z-index:2;display:flex;flex-wrap:wrap;justify-content:center;gap:8px 28px;margin-top:30px}
+.scatter{position:absolute;inset:-76px 0 0;pointer-events:none}
+.scatter span{position:absolute;display:block;left:var(--x);top:var(--y);width:var(--w)}
+.scatter img{width:100%;height:auto;rotate:var(--r,0deg);filter:drop-shadow(5px 9px 7px rgb(62 44 24 / .30))}
+@media (prefers-reduced-motion:no-preference){
+  .open h1 i{animation:line 900ms var(--out) backwards}
+  .open h1 span:nth-child(2) i{animation-delay:80ms}
+  @keyframes line{from{translate:0 110%}}
+  .open>p{animation:rise 700ms 200ms var(--out) backwards}.open .act{animation:rise 700ms 280ms var(--out) backwards}
+  @keyframes rise{from{opacity:0;translate:0 20px}}
+  .scatter img{animation:land 900ms var(--out) backwards;animation-delay:calc(250ms + var(--i)*70ms)}
+  @keyframes land{from{opacity:0;translate:var(--fx,0) -46px;rotate:calc(var(--r,0deg) + var(--fr,9deg));scale:1.12;filter:drop-shadow(26px 46px 22px rgb(62 44 24 / .12))}}
+  @supports (animation-timeline:scroll()){
+    .scatter span{animation:away linear both;animation-timeline:scroll();animation-range:0 900px}
+    @keyframes away{to{translate:0 var(--d,-60px)}}
+  }
+}
+
+/* the painting */
+.problem{background:var(--curtain);color:var(--curtain-text);padding:0 var(--gutter)}
+.problem-in{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);column-gap:clamp(40px,7vw,112px);max-width:1320px;margin:0 auto}
+.plate{position:sticky;top:76px;height:calc(100svh - 76px);display:flex;flex-direction:column;justify-content:center;gap:14px;margin:0}
+.glass{position:relative;overflow:hidden;height:min(calc(100svh - 190px),760px);background:#0f1112}
+.glass img{width:100%;height:100%;object-fit:cover;object-position:50% 50%;transform-origin:0 0;transition:transform 1100ms cubic-bezier(.5,0,.15,1)}
+.plate figcaption{font-size:.875rem;color:var(--curtain-quiet)}
+.told{padding:0}
+.told>div{min-height:86svh;display:flex;flex-direction:column;justify-content:center}
+.told>div:first-child{min-height:100svh}
+.told h3{font-size:var(--h2)}
+.told p{margin-top:20px;max-width:26rem;font-size:var(--lead);color:#CDD0CB}
+.told .crop{display:none}
+
+/* a letter with its margins */
+.letter{padding:136px var(--gutter) 120px;max-width:1480px;margin:0 auto}
+.letter>h2{max-width:13ch;margin:0 auto 24px;text-align:center}
+.letter>.sub{max-width:32rem;margin:0 auto;text-align:center;font-size:var(--lead);color:var(--quiet)}
+.switch{display:flex;justify-content:center;margin:32px 0 56px}
+.switch label{display:inline-flex;align-items:center;gap:12px;min-height:44px;cursor:pointer;font-weight:500}
+.switch input{appearance:none;width:44px;height:26px;border-radius:13px;background:#8B857B;position:relative;transition:background 200ms;cursor:pointer;margin:0}
+.switch input::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:translate 200ms var(--out)}
+.switch input:checked{background:var(--wax)}
+.switch input:checked::after{translate:18px 0}
+.sheet{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,620px) minmax(0,1fr);column-gap:48px;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+.sheet .body{padding:64px 0;font:400 clamp(1.375rem,1.25rem + .5vw,1.6875rem)/1.42 Newsreader,serif;letter-spacing:-.012em}
+.sheet .body p+p{margin-top:1em}
+.sheet .meta{padding-top:70px;font-size:.9375rem;color:var(--quiet)}
+.sheet .meta b{display:block;font-weight:500;color:var(--text)}
+.sheet mark{background:linear-gradient(transparent 62%,#F1D9B4 62%);color:inherit;transition:background-size 400ms;background-size:100% 100%;background-repeat:no-repeat}
+.notes{position:relative;padding-top:70px}
+.note{position:relative;padding-left:20px;border-left:2px solid var(--wax);font-size:.9375rem;transition:opacity 300ms,translate 500ms var(--out)}
+.note+.note{margin-top:88px}
+.note b{display:block;font-weight:500}
+.note span{color:var(--quiet)}
+.letter:has(input:checked) .note{opacity:0;translate:18px 0;visibility:hidden;transition:opacity 300ms,translate 500ms var(--out),visibility 0s 300ms}
+.letter:has(input:checked) mark{background-size:0 100%}
+.sign{margin-top:1.4em}
+
+/* questions */
+.ask{padding:0 var(--gutter) 136px;max-width:1480px;margin:0 auto;display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);column-gap:48px}
+.ask>h2{position:sticky;top:120px;align-self:start;max-width:8ch}
+details{border-top:1px solid var(--rule);interpolate-size:allow-keywords}
+details:last-child{border-bottom:1px solid var(--rule)}
+summary{display:flex;justify-content:space-between;align-items:center;gap:24px;padding:26px 0;cursor:pointer;list-style:none;font:400 var(--h3)/1.15 Newsreader,serif;letter-spacing:-.02em}
+summary::-webkit-details-marker{display:none}
+summary svg{flex:none;transition:rotate 250ms var(--out)}
+details[open] summary svg{rotate:45deg}
+details p{max-width:36rem;padding-bottom:32px;color:var(--quiet);font-size:var(--lead)}
+details::details-content{height:0;overflow:clip;transition:height 250ms var(--out),content-visibility 250ms allow-discrete}
+details[open]::details-content{height:auto}
+
+/* close */
+.end{position:relative;padding:40px var(--gutter) 128px;text-align:center;border-top:1px solid var(--rule)}
+.end img{width:min(340px,64vw);height:auto;margin:32px auto 20px;rotate:-24deg;filter:drop-shadow(8px 14px 10px rgb(62 44 24 / .28));transition:rotate 700ms var(--out),translate 700ms var(--out)}
+.end:has(.btn:hover) img{rotate:-20deg;translate:0 -8px}
+.end h2{font-size:var(--h1);font-weight:350}
+.end p{max-width:27rem;margin:20px auto 28px;font-size:var(--lead);color:var(--quiet)}
+.end .act{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 28px}
+@media (prefers-reduced-motion:no-preference){@supports (animation-timeline:view()){
+  .reveal{animation:rise linear both;animation-timeline:view();animation-range:entry 0% entry 70%}
+}}
+footer{background:var(--curtain);color:var(--curtain-quiet);padding:64px var(--gutter) 40px;font-size:.9375rem}
+.foot{display:grid;grid-template-columns:4fr 2fr 2fr 4fr;gap:40px 48px;max-width:1320px;margin:0 auto}
+.foot .brand{color:var(--curtain-text);font-size:2.5rem;justify-self:start;align-self:start}
+.foot a:not(.brand){display:flex;align-items:center;min-height:36px;color:var(--curtain-text);text-decoration:none}
+.foot a:not(.brand):hover{text-decoration:underline;text-underline-offset:.3em}
+@media (prefers-reduced-motion:reduce){.glass img,.note,details::details-content,.end img,summary svg{transition:none}.end:has(.btn:hover) img{translate:none}}
+
+@media (max-width:899px){
+  .nav{grid-template-columns:44px 1fr auto;height:64px}
+  .nav ul{display:none}
+  .nav>.menu-btn{display:grid}
+  .nav .brand{font-size:1.625rem}
+  .open{min-height:0;padding:196px var(--gutter) 250px}
+  .scatter{inset:-64px 0 0}
+  .scatter span{left:var(--mx);top:auto;bottom:var(--mb,auto);width:var(--mw)}
+  .scatter span.up{top:var(--my);bottom:auto}
+  .scatter .no{display:none}
+  .problem{padding-block:0 32px}
+  .problem-in{display:block}
+  .plate{position:relative;top:0;height:auto;padding:0;margin-inline:calc(var(--gutter)*-1);gap:12px}
+  .glass{height:auto;aspect-ratio:1/1.139}
+  .glass img{transform:none!important}
+  .plate figcaption{padding:0 var(--gutter)}
+  .told>div,.told>div:first-child{min-height:0;padding:44px 0 28px}
+  .told .crop{display:block;height:230px;margin-bottom:24px;background:url(assets/editorial-serif/letter-rack-1668.webp) var(--cx) var(--cy)/300% auto}
+  .letter{padding-block:96px 80px}
+  .sheet{grid-template-columns:1fr}
+  .sheet .meta{padding-top:28px}
+  .sheet .body{padding:24px 0 32px}
+  .notes{padding:0 0 32px}
+  .note+.note{margin-top:20px}
+  .ask{grid-template-columns:1fr;padding-bottom:96px}
+  .ask>h2{position:static;margin-bottom:32px;max-width:12ch}
+  .end{padding-bottom:96px}
+  .foot{grid-template-columns:1fr 1fr}
+  .foot>:first-child,.foot>:last-child{grid-column:1/-1}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<header class="nav">
+  <button class="icon menu-btn" popovertarget="menu" aria-label="Open the menu"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 7h18M2 15h18"/></svg></button>
+  <ul>
+    <li><a href="#painting">The problem</a></li>
+    <li><a href="#letter">One letter</a></li>
+    <li><a href="#questions">Questions</a></li>
+  </ul>
+  <a class="brand" href="#main" aria-label="Relay, to the top">Relay</a>
+  <a class="btn small" href="#start">Open an inbox</a>
+</header>
+<div id="menu" popover>
+  <button class="icon close" popovertarget="menu" popovertargetaction="hide" aria-label="Close the menu"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.4"><path d="m4 4 14 14M18 4 4 18"/></svg></button>
+  <ul>
+    <li><a href="#painting">The problem</a></li>
+    <li><a href="#letter">One letter</a></li>
+    <li><a href="#questions">Questions</a></li>
+  </ul>
+  <a class="btn" href="#start">Open an inbox</a>
+</div>
+
+<main id="main">
+  <section class="open">
+    <div class="scatter" aria-hidden="true">
+      <span style="--i:0;--x:4.5%;--y:15%;--w:min(17vw,250px);--r:-6deg;--d:-90px;--mx:-6%;--my:88px;--mw:33%" class="up"><img src="assets/editorial-serif/letter-e1.webp" alt="" width="460" height="511"></span>
+      <span style="--i:2;--x:-3%;--y:60%;--w:min(21vw,310px);--r:5deg;--d:-30px;--mx:-12%;--mb:-26px;--mw:52%"><img src="assets/editorial-serif/letter-pr.webp" alt="" width="460" height="470"></span>
+      <span style="--i:4;--x:18.5%;--y:77%;--w:min(13vw,190px);--r:14deg;--d:-130px;--mx:33%;--mb:36px;--mw:36%"><img src="assets/editorial-serif/letter-e3.webp" alt="" width="460" height="445"></span>
+      <span style="--i:1;--x:77%;--y:12%;--w:min(15vw,215px);--r:10deg;--d:-60px;--mx:70%;--my:78px;--mw:34%" class="up"><img src="assets/editorial-serif/letter-e2.webp" alt="" width="460" height="498"></span>
+      <span style="--i:5;--x:88.5%;--y:36%;--w:min(13vw,190px);--r:-7deg;--d:-140px" class="no"><img src="assets/editorial-serif/letter-nt.webp" alt="" width="460" height="640"></span>
+      <span style="--i:3;--x:80%;--y:63%;--w:min(17vw,245px);--r:11deg;--d:-20px;--mx:64%;--mb:-30px;--mw:42%"><img src="assets/editorial-serif/letter-n5.webp" alt="" width="460" height="621"></span>
+      <span style="--i:7;--x:70.5%;--y:70%;--w:min(11vw,160px);--r:-28deg;--d:-110px" class="no"><img src="assets/editorial-serif/letter-pn.webp" alt="" width="460" height="852"></span>
+    </div>
+    <h1><span><i>The shared inbox,</i></span> <span><i>since 1668.</i></span></h1>
+    <p>One address, several people, a great many letters. Relay puts a name on each one, so it is answered once and never forgotten.</p>
+    <div class="act"><a class="btn" href="#start">Open an inbox</a><a class="link" href="#painting">See the painting</a></div>
+  </section>
+
+  <section class="problem" id="painting">
+    <div class="problem-in">
+      <figure class="plate">
+        <div class="glass"><img src="assets/editorial-serif/letter-rack-1668.webp" width="1800" height="2051" alt="A painted board hung with letters behind red ribbon: sealed envelopes, notes, a pen, an almanac. A dark curtain covers a third of it."></div>
+        <figcaption>Cornelius Gijsbrechts, letter rack with comb case and music book, 1668. SMK, Copenhagen.</figcaption>
+      </figure>
+      <div class="told">
+        <div data-z="1,0,0"><h2>He painted your Monday morning.</h2><p>Every household put its post behind ribbons on one board. Anyone could take a letter down. Nobody could tell who had.</p></div>
+        <div data-z="3.1,.72,.905"><div class="crop" style="--cx:77%;--cy:97%"></div><h3>Still sealed</h3><p>From across the room it looks like every other letter. An unread message in a shared mailbox looks just like one that somebody is dealing with.</p></div>
+        <div data-z="2.7,.53,.42"><div class="crop" style="--cx:50%;--cy:37%"></div><h3>Behind the curtain</h3><p>Somebody tucked it away and meant to come back to it. Nobody else knows it is there.</p></div>
+        <div data-z="2.9,.39,.86"><div class="crop" style="--cx:35%;--cy:92%"></div><h3>The pile</h3><p>Two people may be answering the top one at this moment. It is hard to say from here.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="letter" id="letter">
+    <h2>The same letter, with its margins.</h2>
+    <p class="sub">In Relay a team writes beside a letter, not on it. The person who sent it only ever gets the reply.</p>
+    <div class="switch"><label><input type="checkbox" role="switch"> Show what the customer sees</label></div>
+    <div class="sheet">
+      <div class="meta"><b>To help@</b>Tuesday, 9:12</div>
+      <div class="body">
+        <p>Hello,</p>
+        <p>The lamp arrived this morning and it is lovely, but <mark>the shade has a crack along the seam</mark>. I would rather not send the whole thing back.</p>
+        <p>Could you post me a shade on its own? <mark>I am away from Friday.</mark></p>
+        <p class="sign">Ines</p>
+      </div>
+      <div class="notes" aria-label="Notes only the team can see">
+        <p class="note"><b>Jonas</b><span>Third one from that batch. I’m setting the rest aside.</span></p>
+        <p class="note"><b>Mira has this letter</b><span>Shade goes out today, so it lands on Thursday. Replying now.</span></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="ask" id="questions">
+    <h2>Before you hang yours up</h2>
+    <div>
+      <details open><summary>What if two of us open the same letter?<svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M11 2v18M2 11h18"/></svg></summary><p>The second person sees who is already writing, before typing a word. If you send anyway, Relay asks you once whether you mean it.</p></details>
+      <details><summary>Will our customers notice anything?<svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M11 2v18M2 11h18"/></svg></summary><p>No. They write to the address they have always used, and get an ordinary email back from it.</p></details>
+      <details><summary>What happens when someone is on holiday?<svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M11 2v18M2 11h18"/></svg></summary><p>Their letters go back on the board, without a name, where the others can see them. Nothing waits in a mailbox that nobody opens.</p></details>
+      <details><summary>Can we take our letters with us if we leave?<svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M11 2v18M2 11h18"/></svg></summary><p>Yes. Every conversation, with its notes and the names on it, comes out as ordinary files.</p></details>
+    </div>
+  </section>
+
+  <section class="end" id="start">
+    <img class="reveal" src="assets/editorial-serif/letter-e2.webp" alt="" width="460" height="498" loading="lazy">
+    <h2>Open yours.</h2>
+    <p>Bring the address you already have, and the people who answer it.</p>
+    <div class="act"><a class="btn" href="#start">Open an inbox</a><a class="link" href="mailto:help@relay.example">Write to us first</a></div>
+  </section>
+</main>
+<footer>
+  <div class="foot">
+    <a class="brand" href="#main">Relay</a>
+    <div><a href="#painting">The problem</a><a href="#letter">One letter</a><a href="#questions">Questions</a></div>
+    <div><a href="mailto:help@relay.example">Write to us</a><a href="#start">Open an inbox</a></div>
+    <p>The letters on this page are cut from the painting above, which is in the public domain. The board still hangs in Copenhagen. Nobody has answered it.</p>
+  </div>
+</footer>
+<script>
+const menu=document.getElementById('menu');
+menu.addEventListener('click',e=>{if(e.target.closest('a'))menu.hidePopover()});
+/* the painting moves to the part the text is about */
+const img=document.querySelector('.glass img'),steps=[...document.querySelectorAll('.told>div')],wide=matchMedia('(min-width:900px)');
+let now=-1;
+function look(){
+  if(!wide.matches){img.style.transform='';now=-1;return}
+  let i=0;steps.forEach((s,k)=>{if(s.getBoundingClientRect().top<innerHeight*.5)i=k});
+  if(i===now)return;now=i;
+  let [z,x,y]=steps[i].dataset.z.split(',').map(Number);
+  const b=img.getBoundingClientRect(),W=img.offsetWidth,H=img.offsetHeight,full=W*2051/1800,cut=(full-H)/2;
+  if(z===1){img.style.transform='none';return}
+  /* point (x,y) of the painting to the middle of the frame, without leaving its edges */
+  const tx=Math.min(0,Math.max(W-W*z,W/2-x*W*z)),ty=Math.min(cut*z,Math.max(H-(H+cut)*z,H/2-(y*full-cut)*z));
+  img.style.transform=`translate(${tx}px,${Math.min(0,Math.max(H-H*z,ty))}px) scale(${z})`;
+}
+addEventListener('scroll',look,{passive:true});addEventListener('resize',()=>{now=-1;look()});look();
+</script>
+</body>
+</html>

@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Relay: the shared inbox platform for growing teams</title>
+<meta name="description" content="Relay brings your team, your customers and your messages together in one shared inbox.">
+<meta name="theme-color" content="#0B2A5B">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%231B5FE0'/%3E%3Cpath d='M9 12l7 5 7-5M9 11h14v11H9z' fill='none' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/Poppins-600.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:Poppins;src:url(fonts/Poppins-400.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:Poppins;src:url(fonts/Poppins-600.woff2) format("woff2");font-weight:600;font-display:swap}
+:root{
+  --blue:#1B5FE0;--blue-dark:#154BB3;--navy:#0B2A5B;--sky:#EAF2FF;--orange:#FF8A1F;--green:#0B7F4D;
+  --page:#FFFFFF;--text:#14233B;--quiet:#4F5D73;--line:#DDE4EF;
+  --gutter:clamp(20px,5.6vw,80px);
+  --h1:clamp(2.25rem,1.72rem + 2.15vw,3.5rem);--h2:clamp(1.75rem,1.5rem + 1vw,2.5rem);
+  --shadow:0 16px 40px rgb(20 50 110 / .16);
+}
+*{box-sizing:border-box;margin:0}
+html{scroll-padding-top:96px;-webkit-text-size-adjust:100%}
+body{font:400 1rem/1.6 Poppins,sans-serif;color:var(--text);background:var(--page);font-synthesis:none;-webkit-font-smoothing:antialiased;overflow-x:clip}
+h1,h2,h3,b,strong{font-weight:600}
+h1{font-size:var(--h1);line-height:1.15}h2{font-size:var(--h2);line-height:1.25;text-wrap:balance}h3{font-size:1.125rem;line-height:1.4}
+p{text-wrap:pretty}a{color:inherit}ul{list-style:none;padding:0}img,svg{display:block}button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--orange);outline-offset:2px;border-radius:6px}
+.wrap{max-width:1280px;margin:0 auto;padding:0 var(--gutter)}
+@media (min-width:1300px){.wrap{padding:0 40px}}
+.skip{position:fixed;left:16px;top:-60px;z-index:20;background:var(--blue);color:#fff;padding:10px 16px;border-radius:8px}
+.skip:focus{top:16px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:52px;padding:0 26px;border:0;border-radius:8px;background:var(--blue);color:#fff;font-weight:600;line-height:1;text-decoration:none;white-space:nowrap;cursor:pointer;transition:background 160ms,scale 100ms}
+.btn:active{scale:.98}
+.btn.small{height:42px;padding:0 18px;font-size:.9375rem}
+.btn.line{background:#fff;color:var(--blue-dark);box-shadow:inset 0 0 0 1.5px var(--blue)}
+.btn.sun{background:var(--orange);color:#14233B}
+@media (hover:hover){.btn:hover{background:var(--blue-dark)}.btn.line:hover{background:var(--sky)}.btn.sun:hover{background:#FFA24D}}
+symbol[id^="i-"]{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.eyebrow{display:block;color:var(--blue-dark);font-weight:600;font-size:.875rem;letter-spacing:.06em;text-transform:uppercase;margin-bottom:14px}
+
+.news{background:var(--navy);color:#fff;font-size:.875rem;text-align:center}
+.news a{display:inline-flex;align-items:center;min-height:44px;text-underline-offset:.25em}
+.nav{position:sticky;top:0;z-index:10;background:#fff;border-bottom:1px solid var(--line)}
+@supports (animation-timeline:scroll()){.nav{animation:lift linear both;animation-timeline:scroll();animation-range:40px 140px}@keyframes lift{from{box-shadow:none;border-color:transparent}to{box-shadow:0 6px 24px rgb(20 50 110 / .12)}}}
+.nav .wrap{display:flex;align-items:center;gap:28px;height:80px}
+.brand{display:inline-flex;align-items:center;gap:10px;font-weight:600;font-size:1.375rem;text-decoration:none;color:var(--navy)}
+.nav .links{display:flex;gap:4px;margin-left:12px}
+.nav .links>li{position:relative}
+.nav .links>li>a,.nav summary{display:flex;align-items:center;gap:6px;height:44px;padding:0 12px;border-radius:8px;font-size:.9375rem;text-decoration:none;cursor:pointer;list-style:none;transition:color 160ms}
+.nav summary::-webkit-details-marker{display:none}
+.nav .links>li>a:hover,.nav summary:hover{color:var(--blue-dark)}
+.nav summary svg{transition:rotate 200ms}.nav details[open] summary svg{rotate:180deg}
+.drop{position:absolute;left:0;top:52px;width:300px;padding:10px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+.drop a{display:block;padding:10px 12px;border-radius:8px;text-decoration:none;font-weight:600;font-size:.9375rem}
+.drop a span{display:block;font-weight:400;color:var(--quiet);font-size:.875rem}
+.drop a:hover{background:var(--sky)}
+.nav .end{display:flex;align-items:center;gap:12px;margin-left:auto}
+.icon{display:grid;place-items:center;width:44px;height:44px;border:0;background:none;cursor:pointer}
+.nav .menu-btn{display:none;margin-right:-11px}
+#menu{position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;border:0;padding:84px var(--gutter) 32px;background:#fff;color:var(--text)}
+#menu li a{display:flex;align-items:center;min-height:56px;font-weight:600;font-size:1.125rem;text-decoration:none;border-bottom:1px solid var(--line)}
+#menu .btn{width:100%;margin-top:24px}
+#menu .close{position:absolute;right:calc(var(--gutter) - 11px);top:16px}
+
+/* hero: text left, person right */
+.hero{background:linear-gradient(180deg,#F3F8FF,#fff);padding:56px 0 72px}
+.hero .wrap{display:grid;grid-template-columns:1fr 1fr;gap:64px;align-items:center}
+.hero h1 em{font-style:normal;color:var(--blue)}
+.hero .lead{margin:20px 0 28px;font-size:1.125rem;color:var(--quiet);max-width:33rem}
+.mail{display:flex;gap:10px;max-width:500px}
+.mail input{flex:1;min-width:0;height:52px;padding:0 16px;border:1px solid #8492A8;border-radius:8px;background:#fff}
+.mail input::placeholder{color:#5F6D84}
+.ticks{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:22px;font-size:.9375rem;color:var(--quiet)}
+.ticks li{display:flex;align-items:center;gap:8px}
+.ticks svg{flex:none}
+.pic{position:relative;margin:0 24px 0 0}
+.pic>img{width:100%;height:auto;aspect-ratio:1/1.02;object-fit:cover;object-position:18% 50%;border-radius:24px}
+.pic::before{content:"";position:absolute;right:-24px;top:-24px;width:60%;height:60%;border-radius:24px;background:var(--blue)}
+.pic>img{position:relative}
+.chip{position:absolute;display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:14px;background:#fff;box-shadow:var(--shadow);font-size:.875rem;line-height:1.4}
+.chip b{display:block;font-size:.9375rem}
+.chip span{color:var(--quiet)}
+.chip i{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:10px;background:var(--sky);color:var(--blue)}
+.chip.a{left:-44px;bottom:17%}.chip.b{right:-28px;top:9%}.chip.c{right:4%;bottom:6%}
+.chip.b i{background:#FFF0DF;color:#A84F00}.chip.c i{background:#E3F6EC;color:var(--green)}
+@media (prefers-reduced-motion:no-preference){
+  .hero .txt,.pic{animation:up 700ms cubic-bezier(.22,1,.36,1) backwards}.pic{animation-delay:120ms}
+  .chip{animation:up 600ms 600ms cubic-bezier(.22,1,.36,1) backwards,bob 6s 1.4s ease-in-out infinite alternate}
+  .chip.b{animation-delay:750ms,1.8s}.chip.c{animation-delay:900ms,2.4s}
+  @keyframes up{from{opacity:0;translate:0 24px}}@keyframes bob{to{transform:translateY(-8px)}}
+  @supports (animation-timeline:view()){@keyframes slide{from{translate:0 48px}}.reveal{animation:slide linear both;animation-timeline:view();animation-range:entry 0% entry 70%}}
+}
+
+.strip{padding:28px 0;border-block:1px solid var(--line);background:#fff}
+.strip .wrap{display:flex;align-items:center;justify-content:space-between;gap:20px 32px;flex-wrap:wrap}
+.strip p{font-size:.9375rem;color:var(--quiet)}
+.strip ul{display:flex;flex-wrap:wrap;gap:14px 40px;font-weight:600;color:#5A687F}
+.strip li{display:flex;align-items:center;gap:10px}
+
+.sec{padding:96px 0}
+.sec-head{max-width:700px;margin:0 auto 52px;text-align:center}
+.sec-head p{margin-top:14px;color:var(--quiet);font-size:1.0625rem}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
+.tile{padding:30px 28px;border:1px solid var(--line);border-radius:16px;background:#fff;transition:box-shadow 200ms,border-color 200ms}
+.tile:hover{box-shadow:var(--shadow);border-color:#BFD3F7}
+.strip svg{color:var(--blue)}
+.tile i{display:grid;place-items:center;width:52px;height:52px;border-radius:14px;background:var(--sky);color:var(--blue);margin-bottom:20px}
+.tile p{margin-top:8px;color:var(--quiet);font-size:.9375rem}
+
+.row{background:var(--sky)}
+.row .wrap{display:grid;grid-template-columns:1fr 1fr;gap:72px;align-items:center}
+.shot{position:relative}
+.shot>img{width:100%;height:auto;aspect-ratio:1.12;object-fit:cover;border-radius:20px}
+.shot .panel{position:absolute;right:-28px;bottom:32px;width:300px;padding:18px 20px;border-radius:14px;background:#fff;box-shadow:var(--shadow);font-size:.875rem}
+.shot .panel li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.shot .panel b{display:block;padding-bottom:10px;font-size:.9375rem}
+.tag{padding:3px 10px;border-radius:12px;background:#E3F6EC;color:#0A6B41;font-size:.8125rem;font-weight:600}
+.tag.w{background:#FFF0DF;color:#944500}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:24px 0 22px}
+.tabs button{height:44px;padding:0 18px;border:1px solid #A9BEE2;border-radius:22px;background:#fff;font-weight:600;font-size:.9375rem;cursor:pointer;transition:background 160ms,color 160ms}
+.tabs button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.checks li{display:flex;gap:12px;padding:8px 0}
+.checks svg{flex:none;margin-top:4px}
+.row .btn{margin-top:24px}
+
+.band{background:linear-gradient(110deg,var(--navy),var(--blue));color:#fff;border-radius:24px;padding:64px;display:grid;grid-template-columns:1.1fr 1fr;gap:48px;align-items:center}
+.band p{margin-top:12px;color:#DCE8FF}
+.band .mail input{border-color:#fff;color:var(--text)}
+footer{background:var(--navy);color:#C6D4EC;padding:64px 0 32px;margin-top:96px;font-size:.9375rem}
+.cols{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:40px}
+.cols .brand{color:#fff}
+.cols p{max-width:19rem;margin-top:14px}
+.cols b{color:#fff;display:block;margin-bottom:8px}
+.cols li a{display:flex;align-items:center;min-height:36px;text-decoration:none}
+.cols li a:hover{color:#fff;text-decoration:underline}
+.legal{margin-top:40px;padding-top:24px;border-top:1px solid rgb(255 255 255 / .18);font-size:.875rem}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media (max-width:1060px){.nav .links,.nav .login{display:none}.nav .menu-btn{display:grid}}
+@media (max-width:899px){
+  .nav .wrap{height:68px}
+  .hero{padding:36px 0 56px}
+  .hero .wrap,.row .wrap,.band{grid-template-columns:minmax(0,1fr);gap:44px}
+  .pic{margin:0}.pic::before{right:-10px;top:-14px}
+  .pic>img{aspect-ratio:1/.98}
+  .chip{padding:9px 12px;font-size:.8125rem}.chip.a{left:-6px}.chip.b{right:-6px}.chip.c{display:none}
+  .sec{padding:72px 0}
+  .grid{grid-template-columns:1fr;gap:16px}
+  .tile{display:grid;grid-template-columns:52px 1fr;gap:0 18px;padding:22px 20px}.tile i{grid-row:1/3;margin:0}
+  .shot .panel{right:-6px;bottom:-24px;width:270px}
+  .band{padding:44px 24px;margin:0 -4px}
+  .cols{grid-template-columns:1fr 1fr}.cols>:first-child{grid-column:1/-1}
+}
+@media (max-width:460px){.mail{flex-direction:column}.mail input{flex:none}.news span{display:none}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="logo" viewBox="0 0 34 34"><circle cx="17" cy="17" r="16" fill="#1B5FE0"/><path d="M9.500 12.500 17 18l7.500-5.500M9.500 11.500h15v11.500h-15z" fill="none" stroke="#fff" stroke-width="2.200" stroke-linejoin="round"/></symbol>
+  <symbol id="tick" viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="#0B7F4D"/><path d="m5.500 10.300 3 3 6-6.300" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="caret" viewBox="0 0 12 12"><path d="m2.500 4.500 3.500 3.500 3.500-3.500" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-inbox" viewBox="0 0 26 26"><path d="M3 14.500 6.500 5h13L23 14.500V21H3zM3 14.500h6l1.500 3h5l1.500-3h6"/></symbol>
+  <symbol id="i-user" viewBox="0 0 26 26"><circle cx="13" cy="9" r="4.500"/><path d="M4.500 22c.8-5 4-7 8.500-7s7.700 2 8.500 7"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 26 26"><path d="M4 5h18v12H12l-5 4.500V17H4zM9 9.500h8M9 12.700h5"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 26 26"><circle cx="13" cy="13" r="9.500"/><path d="M13 7.500V13l3.500 2.500"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 26 26"><path d="M5.500 11.500h15V22h-15zM9 11.500V8a4 4 0 0 1 8 0v3.500M13 15.500v2.500"/></symbol>
+  <symbol id="i-search" viewBox="0 0 26 26"><circle cx="11.500" cy="11.500" r="7.500"/><path d="m17 17 5.500 5.500"/></symbol>
+  <symbol id="i-at" viewBox="0 0 26 26"><circle cx="13" cy="13" r="4"/><path d="M17 9v5.500c0 3.300 5 3.300 5-1.500a9 9 0 1 0-4 7.500"/></symbol>
+</svg>
+<a class="skip" href="#main">Skip to the page</a>
+<div class="news"><a href="#start"><span>New to shared inboxes?&nbsp;</span>Talk to our team today</a></div>
+<header class="nav"><div class="wrap">
+  <a class="brand" href="#main" aria-label="Relay, to the top"><svg width="34" height="34" aria-hidden="true"><use href="#logo"/></svg>Relay</a>
+  <ul class="links">
+    <li><details name="nav"><summary>Platform<svg width="12" height="12" aria-hidden="true"><use href="#caret"/></svg></summary><div class="drop"><a href="#features">Shared inbox<span>One address for the whole team</span></a><a href="#features">Assignments<span>A name on every message</span></a><a href="#features">Internal notes<span>Work together out of sight</span></a></div></details></li>
+    <li><details name="nav"><summary>Solutions<svg width="12" height="12" aria-hidden="true"><use href="#caret"/></svg></summary><div class="drop"><a href="#teams">For support<span>Answer every customer once</span></a><a href="#teams">For sales<span>Follow up on every question</span></a><a href="#teams">For the office<span>Keep suppliers and invoices moving</span></a></div></details></li>
+    <li><a href="#features">Features</a></li>
+    <li><a href="#start">Contact</a></li>
+  </ul>
+  <div class="end"><a class="btn small line login" href="#start">Contact sales</a><a class="btn small" href="#start">Get started</a>
+  <button class="icon menu-btn" popovertarget="menu" aria-label="Open the menu"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button></div>
+</div></header>
+<div id="menu" popover>
+  <button class="icon close" popovertarget="menu" popovertargetaction="hide" aria-label="Close the menu"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m5 5 14 14M19 5 5 19"/></svg></button>
+  <ul><li><a href="#features">Features</a></li><li><a href="#teams">Solutions</a></li><li><a href="#start">Contact</a></li></ul>
+  <a class="btn" href="#start">Get started</a>
+</div>
+
+<main id="main">
+  <section class="hero"><div class="wrap">
+    <div class="txt">
+      <span class="eyebrow">Shared inbox platform</span>
+      <h1>Bring your team and customers <em>closer together</em></h1>
+      <p class="lead">Relay helps small teams manage every message to help@ in one place, so nothing is answered twice and nothing gets missed.</p>
+      <form class="mail" action="#start"><input type="email" name="email" aria-label="Work email" placeholder="Enter your work email" autocomplete="email"><button class="btn">Get started</button></form>
+      <ul class="ticks"><li><svg width="18" height="18" aria-hidden="true"><use href="#tick"/></svg>Keep your address</li><li><svg width="18" height="18" aria-hidden="true"><use href="#tick"/></svg>A login for everyone</li><li><svg width="18" height="18" aria-hidden="true"><use href="#tick"/></svg>Private notes</li></ul>
+    </div>
+    <div class="pic">
+      <img src="assets/corporate-enterprise/person-phone.webp" width="1240" height="1162" alt="A smiling woman holding a phone and looking into the distance." fetchpriority="high">
+      <div class="chip b"><i><svg width="22" height="22" aria-hidden="true"><use href="#i-inbox"/></svg></i><div><b>New message</b><span>to help@</span></div></div>
+      <div class="chip a"><i><svg width="22" height="22" aria-hidden="true"><use href="#i-user"/></svg></i><div><b>Assigned to Mira</b><span>Everyone can see it</span></div></div>
+      <div class="chip c"><i><svg width="22" height="22" aria-hidden="true"><use href="#tick"/></svg></i><div><b>Answered</b><span>Once</span></div></div>
+    </div>
+  </div></section>
+
+  <section class="strip"><div class="wrap"><p>Works with the email you already use</p><ul>
+    <li><svg width="22" height="22" aria-hidden="true"><use href="#i-at"/></svg>Your own domain</li><li><svg width="22" height="22" aria-hidden="true"><use href="#i-inbox"/></svg>Forwarding</li><li><svg width="22" height="22" aria-hidden="true"><use href="#i-user"/></svg>Team aliases</li><li><svg width="22" height="22" aria-hidden="true"><use href="#i-chat"/></svg>Plain email</li></ul></div></section>
+
+  <section class="sec" id="features"><div class="wrap">
+    <div class="sec-head"><span class="eyebrow">Features</span><h2>Everything your team needs to deliver great service</h2><p>One platform to receive, assign, discuss and answer every message.</p></div>
+    <div class="grid">
+      <div class="tile reveal"><i><svg width="26" height="26" aria-hidden="true"><use href="#i-inbox"/></svg></i><h3>Shared inbox</h3><p>Everyone works from the same list, so every message is visible to the whole team.</p></div>
+      <div class="tile reveal"><i><svg width="26" height="26" aria-hidden="true"><use href="#i-user"/></svg></i><h3>Clear ownership</h3><p>Assign a message to a colleague and the rest of the team knows it is handled.</p></div>
+      <div class="tile reveal"><i><svg width="26" height="26" aria-hidden="true"><use href="#i-chat"/></svg></i><h3>Internal notes</h3><p>Discuss a reply beside the conversation. Your customers never see it.</p></div>
+      <div class="tile reveal"><i><svg width="26" height="26" aria-hidden="true"><use href="#i-clock"/></svg></i><h3>Reminders</h3><p>Put a message away until a date you choose, and it comes back on time.</p></div>
+      <div class="tile reveal"><i><svg width="26" height="26" aria-hidden="true"><use href="#i-lock"/></svg></i><h3>Personal logins</h3><p>Everyone signs in with their own account. No more shared passwords.</p></div>
+      <div class="tile reveal"><i><svg width="26" height="26" aria-hidden="true"><use href="#i-search"/></svg></i><h3>Search</h3><p>Find any conversation by name, address or a word somebody wrote.</p></div>
+    </div>
+  </div></section>
+
+  <section class="sec row" id="teams"><div class="wrap">
+    <div class="shot reveal"><img src="assets/corporate-enterprise/hands-phone.webp" width="1000" height="893" alt="Hands typing on a phone." loading="lazy"><div class="panel"><b>Team overview</b><ul><li>Delivery question <span class="tag">Answered</span></li><li>Broken lampshade <span class="tag w">Waiting</span></li><li>Invoice request <span class="tag">Answered</span></li></ul></div></div>
+    <div>
+      <span class="eyebrow">Solutions</span>
+      <h2>Built for the way your team works</h2>
+      <div class="tabs" role="group" aria-label="Choose a team"><button type="button" aria-pressed="true">Support</button><button type="button" aria-pressed="false">Sales</button><button type="button" aria-pressed="false">Office</button></div>
+      <ul class="checks" aria-live="polite">
+        <li><svg width="20" height="20" aria-hidden="true"><use href="#tick"/></svg><span>See at a glance which customers are still waiting</span></li>
+        <li><svg width="20" height="20" aria-hidden="true"><use href="#tick"/></svg><span>Get a warning when a colleague is already replying</span></li>
+        <li><svg width="20" height="20" aria-hidden="true"><use href="#tick"/></svg><span>Hand over a conversation with its full history</span></li>
+      </ul>
+      <a class="btn" href="#start">Learn more</a>
+    </div>
+  </div></section>
+
+  <section class="sec" id="start" style="padding-bottom:0"><div class="wrap"><div class="band">
+    <div><h2>Ready to transform your team inbox?</h2><p>Leave your address and our team will show you how Relay can work for you.</p></div>
+    <form class="mail" action="#start"><input type="email" name="email" aria-label="Work email" placeholder="Enter your work email" autocomplete="email"><button class="btn sun">Request a demo</button></form>
+  </div></div></section>
+</main>
+<footer><div class="wrap">
+  <div class="cols">
+    <div><a class="brand" href="#main"><svg width="34" height="34" aria-hidden="true"><use href="#logo"/></svg>Relay</a><p>The shared inbox platform that brings small teams and their customers together.</p></div>
+    <div><b>Platform</b><ul><li><a href="#features">Shared inbox</a></li><li><a href="#features">Assignments</a></li><li><a href="#features">Internal notes</a></li></ul></div>
+    <div><b>Solutions</b><ul><li><a href="#teams">Support</a></li><li><a href="#teams">Sales</a></li><li><a href="#teams">Office</a></li></ul></div>
+    <div><b>Contact</b><ul><li><a href="#start">Request a demo</a></li><li><a href="mailto:help@relay.example">help@relay.example</a></li></ul></div>
+  </div>
+  <p class="legal">Relay is a made-up product, used to show a page design.</p>
+</div></footer>
+<script>
+const menu=document.getElementById('menu');
+menu.addEventListener('click',e=>{if(e.target.closest('a'))menu.hidePopover()});
+document.addEventListener('click',e=>{for(const d of document.querySelectorAll('.nav details[open]'))if(!d.contains(e.target)||e.target.closest('.drop a'))d.open=false});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')for(const d of document.querySelectorAll('.nav details[open]')){d.open=false;d.firstElementChild.focus()}});
+const sets=[['See at a glance which customers are still waiting','Get a warning when a colleague is already replying','Hand over a conversation with its full history'],['Give every new question a name within the team','Bring a message back on the day you promised to call','Keep the whole conversation when an account changes hands'],['Keep suppliers, invoices and post in one list','Pass a question on without forwarding it','Remove a person without changing a password']];
+const tabs=[...document.querySelectorAll('.tabs button')],spans=document.querySelectorAll('.checks span');
+tabs.forEach((b,i)=>b.addEventListener('click',()=>{tabs.forEach(x=>x.setAttribute('aria-pressed',x===b));spans.forEach((s,k)=>s.textContent=sets[i][k])}));
+</script>
+</body>
+</html>

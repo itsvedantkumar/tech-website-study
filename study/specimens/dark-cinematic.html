@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Relay: one light stays on until someone answers</title>
+<meta name="description" content="Relay is a shared inbox for small teams. Every message has one name on it and stays lit until it has a reply.">
+<meta name="theme-color" content="#070809">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230A0B0D'/%3E%3Cpath d='M7 8h7v7H7zM18 8h7v7h-7zM7 18h7v7H7z' fill='%234a4d52'/%3E%3Cpath d='M18 18h7v7h-7z' fill='%23F2B46B'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/FunnelDisplay-300-800.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:"Funnel Display";src:url(fonts/FunnelDisplay-300-800.woff2) format("woff2");font-weight:300 800;font-display:swap}
+@font-face{font-family:"Funnel Sans";src:url(fonts/FunnelSans-300-800.woff2) format("woff2");font-weight:300 800;font-display:swap}
+:root{
+  --black:#050506;--page:#0A0B0D;--raised:#141619;--edge:rgb(255 255 255 / .08);
+  --text:#F4F4F2;--quiet:#A3A6AB;--lamp:#F2B46B;
+  --pale:#E4E1DA;--ink:#121315;--ink-quiet:#56544E;
+  --gutter:clamp(20px,4.45vw,64px);
+  --h1:clamp(2.75rem,1.9rem + 3.4vw,4.75rem);--h2:clamp(2.25rem,1.7rem + 2.1vw,3.75rem);
+  --lead:clamp(1.0625rem,1rem + .25vw,1.25rem);
+  --out:cubic-bezier(.22,1,.36,1);
+}
+*{box-sizing:border-box;margin:0}
+html{background:var(--black);scroll-padding-top:88px;-webkit-text-size-adjust:100%}
+body{font:400 1rem/1.5 "Funnel Sans",sans-serif;color:var(--text);background:var(--page);font-synthesis:none;-webkit-font-smoothing:antialiased;overflow-x:clip}
+h1,h2,h3{font-family:"Funnel Display",sans-serif;font-weight:400;letter-spacing:-.025em;line-height:1.04;text-wrap:balance}
+h1{font-size:var(--h1)}h2{font-size:var(--h2)}
+p{text-wrap:pretty}
+a{color:inherit}
+img{display:block;max-width:100%}
+ul{list-style:none;padding:0}
+:focus-visible{outline:2px solid var(--lamp);outline-offset:3px;border-radius:4px}
+.skip{position:fixed;left:16px;top:-60px;z-index:20;background:var(--text);color:var(--ink);padding:10px 16px;border-radius:6px}
+.skip:focus{top:16px}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;height:52px;padding:0 24px;border:0;border-radius:6px;background:var(--text);color:var(--ink);font:500 1rem/1 "Funnel Sans",sans-serif;text-decoration:none;cursor:pointer;transition:background 160ms,scale 100ms}
+.btn:active{scale:.98}
+.btn.small{height:40px;padding:0 16px;font-size:.9375rem}
+.btn.dark{background:var(--ink);color:var(--text)}
+.link{display:inline-flex;align-items:center;min-height:44px;color:var(--text);text-decoration:none;background:linear-gradient(currentColor,currentColor) 0 calc(50% + .72em)/100% 1px no-repeat;transition:background-size 250ms var(--out)}
+@media (hover:hover){.btn:hover{background:#fff}.btn.dark:hover{background:#2b2d31}.link:hover{background-size:0 1px}}
+
+/* navbar */
+.nav{position:fixed;inset:0 0 auto;z-index:10;display:flex;align-items:center;gap:40px;height:72px;padding:0 var(--gutter)}
+.nav::before{content:"";position:absolute;inset:0;z-index:-1;background:rgb(8 9 10 / .93);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-bottom:1px solid var(--edge)}
+@supports (animation-timeline:scroll()){.nav::before{animation:fade linear both;animation-timeline:scroll();animation-range:0 120px}}
+@keyframes fade{from{opacity:0}}
+.brand{display:flex;align-items:center;gap:12px;font:500 1.25rem/1 "Funnel Display",sans-serif;letter-spacing:-.01em;text-decoration:none}
+.brand svg{width:22px;height:22px}
+.nav ul{display:flex;gap:28px;margin-left:auto}
+.nav li a{display:flex;align-items:center;height:44px;color:#D2D3D3;text-decoration:none;font-size:.9375rem;transition:color 160ms}
+.nav li a:hover{color:#fff}
+.nav .menu-btn{display:none}
+#menu{position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;border:0;padding:88px var(--gutter) 32px;background:var(--page);color:var(--text)}
+#menu li a{display:block;padding:18px 0;font:400 1.75rem/1.1 "Funnel Display",sans-serif;letter-spacing:-.02em;text-decoration:none;border-bottom:1px solid var(--edge)}
+#menu .btn{width:100%;margin-top:32px}
+#menu .close{position:absolute;right:var(--gutter);top:14px}
+.icon{display:grid;place-items:center;width:44px;height:44px;margin-right:-10px;border:0;background:none;color:inherit;cursor:pointer}
+
+/* the film: one picture, four beats */
+.film{position:relative;isolation:isolate;background:var(--black)}
+/* the same three pictures behind the held one, so print and full-page captures show them too */
+@media (min-width:900px){.beat:not(:first-child)::before{content:"";position:absolute;z-index:-1;inset:0;max-width:none;background:linear-gradient(90deg,rgb(5 5 6 / .82),rgb(5 5 6 / .6) 34%,transparent 54%),var(--shot) 62% 50%/cover}}
+.screen{background:var(--black);position:sticky;top:0;height:100svh;min-height:600px;overflow:hidden}
+.reel{position:absolute;inset:0}
+.reel img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:62% 50%;opacity:0;transition:opacity 900ms ease}
+.reel img.on{opacity:1}
+.screen canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.screen::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgb(5 5 6 / .82) 0,rgb(5 5 6 / .6) 34%,transparent 54%),linear-gradient(0deg,var(--black) 0,transparent 16%)}
+.beats{margin-top:-100svh}
+.beat{position:relative;min-height:100svh;display:flex;flex-direction:column;justify-content:center;padding:96px var(--gutter) 72px}
+.beat>*{position:relative;z-index:1;max-width:33rem}
+.beat h1{max-width:11.5ch;margin-bottom:28px}
+.beat h2{max-width:10ch;margin-bottom:20px}
+.beat p{font-size:var(--lead);line-height:1.5;color:#C9CACB;max-width:27.5rem}
+.act{display:flex;flex-wrap:wrap;align-items:center;gap:12px 28px;margin-top:36px}
+.beat .still{display:none}
+@media (prefers-reduced-motion:no-preference){
+  .reel{animation:open 1200ms 200ms ease-out backwards}
+  .reel-in{position:absolute;inset:-2.5%;animation:drift 32s ease-in-out infinite alternate}
+  .beat:first-child>*{animation:rise 700ms var(--out) backwards}
+  .beat:first-child>:nth-child(2){animation-delay:80ms}
+  .beat:first-child>:nth-child(3){animation-delay:160ms}
+}
+@keyframes open{from{opacity:0}}
+@keyframes rise{from{opacity:0;translate:0 20px}}
+@keyframes drift{from{transform:translate3d(-1.2%,.6%,0) scale(1)}to{transform:translate3d(1.2%,-.8%,0) scale(1.045)}}
+.reel-in{position:absolute;inset:-2.5%}
+@media (prefers-reduced-motion:reduce){.reel img{transition:none}.screen canvas{display:none}}
+
+/* daylight */
+.day{background:var(--pale);color:var(--ink);padding:120px var(--gutter)}
+.day-head{display:grid;grid-template-columns:7fr 5fr;gap:24px 64px;align-items:end;margin-bottom:56px}
+.day-head p{font-size:var(--lead);color:var(--ink-quiet);max-width:27rem;justify-self:end}
+.lamps{border-top:1px solid rgb(18 19 21 / .2)}
+.lamps li{display:grid;grid-template-columns:28px 5fr 4fr auto;gap:0 20px;align-items:center;min-height:88px;padding:16px 0;border-bottom:1px solid rgb(18 19 21 / .2)}
+.lamps .what{font:400 clamp(1.375rem,1.1rem + 1vw,2rem)/1.15 "Funnel Display",sans-serif;letter-spacing:-.02em}
+.lamps .who{color:var(--ink-quiet)}
+.lamps .who b{font-weight:500;color:var(--ink)}
+.lamp{width:14px;height:14px;border-radius:3px;background:#C98427;box-shadow:0 0 0 5px rgb(232 160 60 / .28),0 0 22px 6px rgb(240 170 70 / .55);transition:background 500ms,box-shadow 500ms}
+.lamps li.off .lamp{background:#A9A59C;box-shadow:none}
+.lamps .what{transition:color 500ms}
+.lamps li.off .what{color:#625F58}
+.lamps button{height:44px;min-width:104px;padding:0 16px;border:1px solid rgb(18 19 21 / .38);border-radius:6px;background:none;color:var(--ink);font:500 .9375rem/1 "Funnel Sans",sans-serif;cursor:pointer;transition:background 160ms,color 160ms,scale 100ms}
+.lamps button:active{scale:.98}
+@media (hover:hover){.lamps button:hover{background:var(--ink);color:var(--text)}}
+.tally{margin-top:28px;font-size:var(--lead)}
+
+/* close-up */
+.close-up{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr);background:var(--black);align-items:stretch}
+.close-up .txt{padding:120px 24px 120px var(--gutter);align-self:center}
+.close-up h2{margin-bottom:40px;max-width:9ch}
+.close-up dt{font-weight:500;margin-bottom:4px}
+.close-up dd{margin:0;color:var(--quiet);max-width:25rem}
+.close-up dl>div{padding:20px 0;border-top:1px solid var(--edge)}
+.close-up figure{position:relative;min-height:760px;overflow:hidden;margin:0}
+.close-up img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:60% 50%}
+.close-up figure::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,var(--black),transparent 26%),linear-gradient(0deg,var(--black),transparent 14%,transparent 88%,var(--black))}
+@media (prefers-reduced-motion:no-preference){@supports (animation-timeline:view()){
+  .close-up img{animation:push linear both;animation-timeline:view()}
+  @keyframes push{from{scale:1.14}to{scale:1}}
+}}
+
+/* last shot */
+.last{position:relative;background:var(--black);min-height:min(860px,100svh);display:flex;flex-direction:column;justify-content:center;padding:120px var(--gutter);overflow:hidden}
+.last>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:70% 50%}
+.last::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(90deg,rgb(5 5 6 / .8),transparent 60%),linear-gradient(0deg,var(--black),transparent 22%,transparent 80%,var(--black))}
+.last>div{position:relative;z-index:2}
+.last h2{font-size:var(--h1);max-width:10ch;margin-bottom:24px}
+.last p{font-size:var(--lead);color:#C9CACB;max-width:26rem}
+
+footer{background:var(--black);padding:40px var(--gutter) 48px;border-top:1px solid var(--edge);display:flex;flex-wrap:wrap;gap:16px 40px;align-items:center;color:var(--quiet);font-size:.9375rem}
+footer .brand{color:var(--text)}
+footer ul{display:flex;flex-wrap:wrap;gap:0 28px;margin-left:auto}
+footer li a{display:flex;align-items:center;min-height:44px;text-decoration:none}
+footer li a:hover{color:var(--text)}
+
+@media (max-width:899px){
+  .nav{height:64px;gap:8px}
+  .nav ul{display:none}
+  .nav .btn{margin-left:auto}
+  .nav .menu-btn{display:grid}
+  .screen{height:auto;min-height:0;position:absolute;inset:0 0 auto;height:100svh}
+  .reel img{object-position:50% 100%}
+  .screen::after{background:linear-gradient(180deg,rgb(5 5 6 / .78) 0,rgb(5 5 6 / .66) 44%,transparent 64%),linear-gradient(0deg,var(--black) 0,transparent 12%)}
+  .beats{margin-top:0}
+  .beat:first-child{min-height:100svh;justify-content:flex-start;padding-top:104px}
+  .beat:first-child h1{margin-bottom:16px}
+  .beat:first-child .act{margin-top:20px;gap:8px 18px}
+  .beat:first-child .btn{padding:0 18px}
+  .beat:not(:first-child){min-height:0;padding:0 0 72px}
+  .beat:not(:first-child)>:not(.still){margin-inline:var(--gutter)}
+  .beat .still{display:block;position:relative;max-width:none;margin-bottom:28px;aspect-ratio:1/1;overflow:hidden}
+  .beat .still img{width:100%;height:100%;object-fit:cover;object-position:50% 78%}
+  .beat .still::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,var(--black),transparent 18%,transparent 82%,var(--black))}
+  .day{padding-block:88px}
+  .day-head{grid-template-columns:1fr;margin-bottom:40px}
+  .day-head p{justify-self:start}
+  .lamps li{grid-template-columns:28px 1fr auto;gap:4px 12px;padding:20px 0}
+  .lamps .who{grid-column:2;grid-row:2}
+  .lamps button{grid-column:3;grid-row:1/3;min-width:92px;padding:0 12px}
+  .close-up{grid-template-columns:1fr}
+  .close-up .txt{order:2;padding:32px var(--gutter) 88px}
+  .close-up figure{min-height:380px}
+  .close-up figure::after{background:linear-gradient(0deg,var(--black),transparent 22%,transparent 80%,var(--black))}
+  .last>img{object-position:78% 50%}
+  .last::before{background:linear-gradient(90deg,rgb(5 5 6 / .72),rgb(5 5 6 / .3)),linear-gradient(0deg,var(--black),transparent 22%,transparent 80%,var(--black))}
+  footer{flex-direction:column;align-items:flex-start}
+  footer ul{margin-left:0}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<header class="nav">
+  <a class="brand" href="#main" aria-label="Relay, to the top">
+    <svg viewBox="0 0 22 22" aria-hidden="true"><path d="M0 0h10v10H0zM12 0h10v10H12zM0 12h10v10H0z" fill="#5C6066"/><path d="M12 12h10v10H12z" fill="#F2B46B"/></svg>Relay</a>
+  <ul>
+    <li><a href="#handover">How it works</a></li>
+    <li><a href="#wall">On your screen</a></li>
+    <li><a href="#names">What it does</a></li>
+  </ul>
+  <a class="btn small" href="#start">Start an inbox</a>
+  <button class="icon menu-btn" popovertarget="menu" aria-label="Open the menu"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 7h18M2 15h18"/></svg></button>
+</header>
+<div id="menu" popover>
+  <button class="icon close" popovertarget="menu" popovertargetaction="hide" aria-label="Close the menu"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m4 4 14 14M18 4 4 18"/></svg></button>
+  <ul>
+    <li><a href="#handover">How it works</a></li>
+    <li><a href="#wall">On your screen</a></li>
+    <li><a href="#names">What it does</a></li>
+  </ul>
+  <a class="btn" href="#start">Start an inbox</a>
+</div>
+
+<main id="main">
+  <section class="film">
+    <div class="screen" aria-hidden="true">
+      <div class="reel"><div class="reel-in">
+        <picture><source media="(max-width:899px)" srcset="assets/dark-cinematic/rack-a-phone.webp"><img class="on" src="assets/dark-cinematic/rack-a.webp" alt="" fetchpriority="high"></picture>
+        <picture><source media="(max-width:899px)" srcset="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="><img src="assets/dark-cinematic/rack-b.webp" alt=""></picture>
+        <picture><source media="(max-width:899px)" srcset="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="><img src="assets/dark-cinematic/rack-out.webp" alt=""></picture>
+      </div></div>
+      <canvas></canvas>
+    </div>
+    <div class="beats">
+      <div class="beat">
+        <h1>One light stays on until someone answers.</h1>
+        <p>Relay is a shared inbox for small teams. Everything sent to help@ sits in one place, with one name on it.</p>
+        <div class="act"><a class="btn" href="#start">Start a team inbox</a><a class="link" href="#handover">Follow one message</a></div>
+      </div>
+      <div class="beat" id="handover" style="--shot:url(assets/dark-cinematic/rack-a.webp)">
+        <div class="still"><img src="assets/dark-cinematic/rack-a-phone.webp" alt="A wall of dark pigeonholes. The one marked Ravi is lit, with an envelope in it." loading="lazy"></div>
+        <h2>Ravi has it.</h2>
+        <p>He opened the message, so his name went on it. Everyone else can see that, and leaves it alone.</p>
+      </div>
+      <div class="beat" style="--shot:url(assets/dark-cinematic/rack-b.webp)">
+        <div class="still"><img src="assets/dark-cinematic/rack-b-phone.webp" alt="The light has moved to another pigeonhole, and the envelope with it." loading="lazy"></div>
+        <h2>Now Adaeze has it.</h2>
+        <p>Ravi is away on Friday. He hands the message over with a note, and the whole conversation goes with it.</p>
+      </div>
+      <div class="beat" style="--shot:url(assets/dark-cinematic/rack-out.webp)">
+        <div class="still"><img src="assets/dark-cinematic/rack-out-phone.webp" alt="The same wall with no light on." loading="lazy"></div>
+        <h2>Answered. The light goes out.</h2>
+        <p>Whatever is still lit is still waiting. Nobody has to keep a list, or ask who is dealing with it.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="day" id="wall">
+    <div class="day-head">
+      <h2>The same wall, by daylight.</h2>
+      <p>This is what a team sees in the morning. Answer one and watch its light.</p>
+    </div>
+    <ul class="lamps">
+      <li><span class="lamp"></span><span class="what">Parcel says delivered, but it isn’t here</span><span class="who"><b>Ravi</b> has it, since 9:12</span><button type="button">Answer</button></li>
+      <li><span class="lamp"></span><span class="what">Can we move Thursday’s fitting?</span><span class="who"><b>Adaeze</b> has it, since 9:40</span><button type="button">Answer</button></li>
+      <li class="off"><span class="lamp"></span><span class="what">Two invoices for one order</span><span class="who">Answered by <b>Mira</b> at 8:55</span><button type="button">Reopen</button></li>
+      <li><span class="lamp"></span><span class="what">Do you deliver to the islands?</span><span class="who">Nobody has it yet</span><button type="button">Answer</button></li>
+    </ul>
+    <p class="tally" aria-live="polite">3 lights on.</p>
+  </section>
+
+  <section class="close-up" id="names">
+    <div class="txt">
+      <h2>A name on every one.</h2>
+      <dl>
+        <div><dt>It warns you before you reply twice</dt><dd>If Adaeze is already writing, you see her name above the reply box.</dd></div>
+        <div><dt>Notes stay on your side</dt><dd>Ask a colleague inside the conversation. The customer only ever sees the reply.</dd></div>
+        <div><dt>“Later” has a date on it</dt><dd>Put a message away until Tuesday and it lights up again on Tuesday.</dd></div>
+      </dl>
+    </div>
+    <figure><img src="assets/dark-cinematic/rack-close.webp" alt="Close view of a cream envelope in a lit wooden pigeonhole with a brass name plate that reads Ravi." loading="lazy"></figure>
+  </section>
+
+  <section class="last" id="start">
+    <img src="assets/dark-cinematic/rack-none.webp" alt="" loading="lazy">
+    <div>
+      <h2>Go home to a dark wall.</h2>
+      <p>When nothing is lit, nothing is waiting. Bring the address you already have and the people who answer it.</p>
+      <div class="act"><a class="btn" href="#start">Start a team inbox</a><a class="link" href="mailto:help@relay.example">Ask us something first</a></div>
+    </div>
+  </section>
+</main>
+<footer>
+  <a class="brand" href="#main"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M0 0h10v10H0zM12 0h10v10H12zM0 12h10v10H0z" fill="#5C6066"/><path d="M12 12h10v10H12z" fill="#F2B46B"/></svg>Relay</a>
+  <span>A shared inbox for small teams.</span>
+  <ul><li><a href="#handover">How it works</a></li><li><a href="#names">What it does</a></li><li><a href="mailto:help@relay.example">help@relay.example</a></li></ul>
+</footer>
+
+<script>
+const menu=document.getElementById('menu');
+menu.addEventListener('click',e=>{if(e.target.closest('a'))menu.hidePopover()});
+
+/* lamps */
+const lamps=document.querySelector('.lamps'),tally=document.querySelector('.tally');
+for(const li of lamps.children)li.dataset.who=li.querySelector('.who').innerHTML;
+lamps.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const li=b.parentElement,off=li.classList.toggle('off');
+  b.textContent=off?'Reopen':'Answer';
+  li.querySelector('.who').innerHTML=off?(li.dataset.who.startsWith('Answered')?li.dataset.who:'Answered by <b>you</b>, just now'):(li.dataset.who.startsWith('Answered')?'<b>Mira</b> has it again':li.dataset.who);
+  const n=lamps.querySelectorAll('li:not(.off)').length;
+  tally.textContent=n?`${n} light${n>1?'s':''} on.`:'All dark. Nothing is waiting.';
+});
+
+/* the picture follows the text */
+const wide=matchMedia('(min-width:900px)'),still=matchMedia('(prefers-reduced-motion:reduce)');
+const shots=[...document.querySelectorAll('.reel img')],beats=[...document.querySelectorAll('.beat')];
+let shot=0;
+function follow(){
+  if(!wide.matches)return;
+  let i=0;beats.forEach((b,k)=>{if(b.getBoundingClientRect().top<innerHeight*.55)i=k});
+  const s=Math.max(0,i-1);
+  if(s!==shot){shot=s;shots.forEach((im,k)=>im.classList.toggle('on',k===s))}
+}
+addEventListener('scroll',follow,{passive:true});follow();
+
+/* dust in the light: about 70 soft specks, only while the picture is on screen */
+const cv=document.querySelector('.screen canvas'),cx=cv.getContext('2d');
+let W,H,run=false,glow=1;
+/* where the lit pigeonhole sits in each picture, as a share of the frame */
+const lit=()=>wide.matches?[[.675,.55],[.80,.80],[.7,.5]][shot]:[.54,.67];
+const specks=Array.from({length:70},()=>({x:Math.random(),y:Math.random(),z:.4+Math.random()*1.6,s:Math.random()*6.28}));
+function size(){const d=Math.min(devicePixelRatio,2),r=cv.getBoundingClientRect();W=r.width;H=r.height;cv.width=W*d;cv.height=H*d;cx.setTransform(d,0,0,d,0,0)}
+let px=.675,py=.55;
+function draw(t){
+  if(!run)return;
+  const [lx,ly]=lit();px+=(lx-px)*.03;py+=(ly-py)*.03;glow+=((shot===2?0:1)-glow)*.03;
+  cx.clearRect(0,0,W,H);
+  const R=Math.min(W,H)*.52;
+  for(const p of specks){
+    const x=((p.x+t*.0000045*p.z+Math.sin(t*.00012+p.s)*.012)%1)*W,y=((p.y-t*.0000032*p.z+10)%1)*H;
+    const d=Math.hypot(x-px*W,y-py*H)/R,a=Math.max(0,1-d)**1.6*glow*(.55+.45*Math.sin(t*.0009+p.s));
+    if(a<.01)continue;
+    cx.globalAlpha=a*.75;cx.fillStyle='#FFD9A3';cx.beginPath();cx.arc(x,y,p.z*.8,0,6.29);cx.fill();
+  }
+  requestAnimationFrame(draw);
+}
+addEventListener('resize',size);size();
+new IntersectionObserver(([e])=>{const go=e.isIntersecting&&!still.matches;if(go&&!run){run=true;requestAnimationFrame(draw)}else if(!go)run=false}).observe(cv);
+</script>
+</body>
+</html>

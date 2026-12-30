@@ -1,0 +1,4 @@
+node_modules/
+study/local/
+__pycache__/
+.DS_Store

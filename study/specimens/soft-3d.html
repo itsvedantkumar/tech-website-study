@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relay, the shared inbox that sorts itself out</title>
+<meta name="description" content="Relay is a shared inbox for small teams. Every message goes to one person, and comes back answered.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='6' width='28' height='20' rx='6' fill='%23F2502E'/%3E%3Cpath d='M7 8h18l-9 8z' fill='%23FBF6EC' stroke='%23FBF6EC' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/Figtree-300-900.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/soft-3d/hero.webp" as="image">
+<style>
+@font-face{font-family:"Figtree";src:url("fonts/Figtree-300-900.woff2") format("woff2");font-weight:300 900;font-display:swap}
+:root{--page:#F4F3F0;--ink:#17181A;--quiet:#55525F;--lilac:#E4D9F4;--gap:clamp(20px,4.4vw,64px);--out:cubic-bezier(.22,1,.36,1)}
+*{box-sizing:border-box;margin:0}
+html{background:var(--page);scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{font:400 18px/1.5 Figtree,system-ui,sans-serif;color:var(--ink);font-synthesis:none;-webkit-font-smoothing:antialiased;overflow-x:clip}
+a{color:inherit;text-decoration:none}
+h1,h2,h3{font-weight:600;letter-spacing:-.035em;line-height:1.02;text-wrap:balance}
+video,.film img{display:block;width:100%;height:100%;object-fit:cover}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px;border-radius:10px}
+.btn{display:inline-flex;align-items:center;min-height:52px;padding:0 24px;border:0;border-radius:14px;background:var(--ink);color:#fff;font:600 17px/1 Figtree,sans-serif;cursor:pointer;transition:background .16s,scale .1s}
+.btn:active{scale:.98}
+.btn.small{min-height:44px;padding:0 18px;font-size:16px;border-radius:12px}
+
+.nav{position:absolute;inset:0 0 auto;z-index:9;display:flex;align-items:center;gap:8px;height:84px;padding:0 var(--gap);transition:height .3s var(--out)}
+.js .nav{position:fixed}
+.nav::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--page);opacity:0;transition:opacity .2s}
+.nav.moved{height:68px}.nav.moved::before{opacity:1}
+.mark{display:flex;align-items:center;min-height:44px;gap:10px;font-size:25px;font-weight:700;letter-spacing:-.04em;margin-right:auto}
+.mark svg{width:32px}
+.nav nav a{display:inline-block;padding:11px 16px;font-weight:500;font-size:16px;border-radius:12px;transition:background .16s}
+.nav .btn.small{margin-left:10px}
+.menu-open{display:none}
+.menu{border:0;border-radius:24px;padding:12px;width:calc(100vw - 24px);margin:76px 12px 0;background:var(--ink);color:#fff}
+.menu a{display:block;padding:16px;font-size:24px;font-weight:600;letter-spacing:-.02em;border-radius:14px}
+
+/* the machine fills the first screen */
+.first{position:relative;background:var(--lilac)}
+.first .film{height:max(100svh,660px);max-height:1100px;overflow:hidden}
+.first .film>*{object-position:100% 12%}
+.first::after{content:"";position:absolute;inset:auto 0 0;height:90px;background:linear-gradient(transparent,var(--lilac))}
+.first .words{position:absolute;z-index:2;left:var(--gap);top:clamp(116px,16.5vh,190px);width:min(47vw,680px)}
+h1{font-size:clamp(46px,5.35vw,84px)}
+.first p{margin:22px 0 26px;font-size:clamp(18px,1.4vw,20px);max-width:27em}
+.hold{position:absolute;right:var(--gap);bottom:60px;z-index:4;width:44px;height:44px;border:0;border-radius:12px;background:#fff;cursor:pointer;display:none}
+.js .hold{display:grid;place-items:center}
+
+/* does this sound like you */
+.signs{background:var(--page);border-radius:32px 32px 0 0;margin-top:-32px;position:relative;z-index:3;padding:clamp(88px,9vw,136px) var(--gap) clamp(88px,9vw,136px);display:grid;grid-template-columns:4fr 8fr;column-gap:var(--gap)}
+.signs h2{font-size:19px;letter-spacing:-.01em;line-height:1.35;max-width:13em;padding-top:.6em}
+.signs ul{list-style:none;padding:0}
+.signs li{font-size:clamp(28px,3.5vw,54px);font-weight:600;letter-spacing:-.035em;line-height:1.08;text-wrap:balance;padding-bottom:.62em}
+.signs li:last-child{padding:0}
+
+/* large panels, one object each */
+.rooms{padding:0 clamp(12px,1.7vw,24px);display:grid;grid-template-columns:7fr 5fr;gap:clamp(12px,1.7vw,24px)}
+.room{position:relative;border-radius:24px;overflow:hidden;min-height:640px;display:flex;flex-direction:column}
+.room .text{position:relative;z-index:2;padding:clamp(26px,3vw,44px)}
+.room h2{font-size:clamp(32px,3.35vw,50px)}
+.room p{margin-top:14px;max-width:26em}
+.room .film{flex:1;min-height:0;-webkit-mask:linear-gradient(transparent,#000 14%);mask:linear-gradient(transparent,#000 14%)}
+.flag{grid-column:1/-1;background:#F6CBBF;min-height:max(600px,44vw);display:grid;grid-template-columns:5fr 7fr;align-items:end}
+.flag .film{position:absolute;inset:0 0 0 auto;width:68%;-webkit-mask:linear-gradient(90deg,transparent,#000 22%);mask:linear-gradient(90deg,transparent,#000 22%)}
+.flag h2{font-size:clamp(38px,4.6vw,68px)}
+.gate{background:#F4E9D5}
+.clock{background:#DACDF1}
+
+.last{margin:clamp(12px,1.7vw,24px) clamp(12px,1.7vw,24px) 0;border-radius:24px;overflow:hidden;background:#E4D9F4;text-align:center;padding-top:clamp(64px,7vw,104px)}
+.last h2{font-size:clamp(42px,5.35vw,80px)}
+.last p{margin:18px auto 26px;max-width:28em;padding:0 20px}
+.last .film{height:clamp(300px,39vw,600px);-webkit-mask:linear-gradient(transparent,#000 5%);mask:linear-gradient(transparent,#000 5%)}
+.last .film>*{object-position:50% 100%}
+
+footer{display:flex;flex-wrap:wrap;align-items:center;gap:6px 28px;padding:48px var(--gap) 44px;font-size:16px;color:var(--quiet)}
+footer .mark{color:var(--ink)}
+footer a:not(.mark){padding:11px 0;background:linear-gradient(currentColor,currentColor) 0 80%/0 1px no-repeat;transition:background-size .25s}
+
+@media (hover:hover){.btn:hover{background:#3A3450}.nav nav a:hover{background:rgb(23 24 26/.07)}footer a:not(.mark):hover{background-size:100% 1px}}
+@media (max-width:900px){
+  .nav nav,.nav .btn.go{display:none}.menu-open{display:inline-flex}
+  .rooms{grid-template-columns:1fr}
+  .signs{grid-template-columns:1fr}.signs h2{padding:0 0 28px}
+  .nav{height:72px}
+  /* the film sits under the words, cropped to the tower and the table */
+  .first .words{position:relative;left:0;top:0;width:auto;padding:104px var(--gap) 0}
+  .first p{margin:16px 0 22px}
+  .first .film{height:auto;aspect-ratio:1/1.06;margin-top:-34px;-webkit-mask:linear-gradient(transparent 2%,#000 12%);mask:linear-gradient(transparent 2%,#000 12%)}
+  .first .film>*{object-position:89% 50%}
+  .first{padding-bottom:20px}
+  .hold{bottom:48px}
+  .flag{display:flex;min-height:0;align-items:stretch}.flag .film{position:static;width:100%}
+  .room,.flag{min-height:0}
+  .room .film{flex:none;aspect-ratio:1.1;-webkit-mask:linear-gradient(transparent,#000 14%);mask:linear-gradient(transparent,#000 14%)}
+  .last .film{height:auto;aspect-ratio:1.25}
+}
+@media (prefers-reduced-motion:no-preference){
+  @keyframes arrive{from{opacity:0;translate:0 20px}}
+  .first .words>*{animation:arrive .7s var(--out) backwards}.first .words p{animation-delay:.08s}.first .words .btn{animation-delay:.16s}
+  @keyframes settle{from{translate:0 56px;scale:.965}}
+  @supports (animation-timeline:view()){.room,.last{animation:settle linear both;animation-timeline:view();animation-range:entry 0% entry 55%}}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.js .hold{display:none}}
+</style>
+</head>
+<body id="top">
+<script>document.documentElement.classList.add('js')</script>
+<header class="nav">
+  <a class="mark" href="#top"><svg viewBox="0 0 32 24" aria-hidden="true"><rect y="1" width="32" height="22" rx="6.5" fill="#F2502E"/><path d="M7 5h18l-9 7.5z" fill="#FBF6EC" stroke="#FBF6EC" stroke-width="3" stroke-linejoin="round"/></svg>Relay</a>
+  <nav aria-label="Main"><a href="#signs">Is it for you</a><a href="#inside">Inside the machine</a></nav>
+  <a class="btn small go" href="#start">Set up your address</a>
+  <button class="btn small menu-open" popovertarget="menu">Menu</button>
+</header>
+<nav class="menu" id="menu" popover aria-label="Main, phone"><a href="#signs">Is it for you</a><a href="#inside">Inside the machine</a><a href="#start">Set up your address</a></nav>
+
+<main>
+  <section class="first">
+    <div class="words">
+      <h1>Every message goes to one of you.</h1>
+      <p>Relay is a shared inbox for small teams. Mail rolls in at help@, one person picks it up, and it leaves with an answer.</p>
+      <a class="btn" href="#start">Set up your address</a>
+    </div>
+    <div class="film" data-film="hero"><img src="assets/soft-3d/hero.webp" width="1440" height="900" alt="A toy machine. Red letters slide down a spiral from a little house marked help@ onto a turning table, where three figures each take one, and roll away on a track with a tick."></div>
+    <button class="hold" type="button" aria-label="Pause the machine"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1h4v14H3zM9 1h4v14H9z" fill="#17181A"/></svg></button>
+  </section>
+
+  <section class="signs" id="signs">
+    <h2>You could use a machine like this if you have heard any of these</h2>
+    <ul>
+      <li>“I thought you were answering that one.”</li>
+      <li>“They got two replies, and we don’t agree with ourselves.”</li>
+      <li>“What’s the password for help@ again?”</li>
+    </ul>
+  </section>
+
+  <section class="rooms" id="inside">
+    <article class="room flag">
+      <div class="film" data-film="flag"><img src="assets/soft-3d/flag.webp" width="880" height="640" loading="lazy" alt="A lilac flag planted on a big red envelope."></div>
+      <div class="text"><h2>Plant your flag.</h2><p>Take a message and it carries your name. No more asking around the room who has it.</p></div>
+    </article>
+    <article class="room gate">
+      <div class="text"><h2>One reply at a time.</h2><p>While somebody is writing, the gate is down for everybody else. It lifts when the answer has gone.</p></div>
+      <div class="film" data-film="gate"><img src="assets/soft-3d/gate.webp" width="880" height="640" loading="lazy" alt="One figure stands over a letter while a striped gate holds the second figure back."></div>
+    </article>
+    <article class="room clock">
+      <div class="text"><h2>It rings if you forget.</h2><p>Choose how long a message may wait. After that, Relay reminds whoever took it.</p></div>
+      <div class="film" data-film="clock"><img src="assets/soft-3d/clock.webp" width="720" height="640" loading="lazy" alt="A lilac alarm clock with two red bells."></div>
+    </article>
+  </section>
+
+  <section class="last" id="start">
+    <h2>Three people. One address.</h2>
+    <p>Or two, or nine. Point help@ at Relay, invite whoever answers it, and let the letters roll.</p>
+    <a class="btn" href="#start">Set up your address</a>
+    <div class="film" data-film="crew"><img src="assets/soft-3d/crew.webp" width="1200" height="560" loading="lazy" alt="Three figures in hats, each behind a letter with a tick on it."></div>
+  </section>
+</main>
+<footer><a class="mark" href="#top">Relay</a><a href="#signs">Is it for you</a><a href="#inside">Inside the machine</a><a href="#top">Back to the top</a></footer>
+
+<script>
+const nav=document.querySelector('.nav'),first=document.querySelector('.first'),on=()=>nav.classList.toggle('moved',scrollY>first.offsetHeight-110);
+addEventListener('scroll',on,{passive:true});on();
+document.querySelectorAll('.menu a').forEach(a=>a.addEventListener('click',()=>menu.hidePopover()));
+// The stills are the page. Each film loads when its panel comes near, and covers its still once it really plays.
+let held=false;const still=matchMedia('(prefers-reduced-motion:reduce)'),hold=document.querySelector('.hold');
+const io=new IntersectionObserver(es=>es.forEach(({target:t,isIntersecting:seen})=>{
+  let v=t.querySelector('video');
+  if(seen&&!still.matches&&!held){
+    if(!v){v=document.createElement('video');Object.assign(v,{muted:true,loop:true,playsInline:true,preload:'auto',src:`assets/soft-3d/${t.dataset.film}.webm`});
+      v.setAttribute('aria-hidden','true');v.style.display='none';
+      v.addEventListener('playing',()=>{const i=t.querySelector('img');v.style.display='';i.style.display='none';},{once:true});
+      v.addEventListener('error',()=>v.remove());t.append(v)}
+    v.play().catch(()=>{});
+  }else v?.pause();
+}),{rootMargin:'15%'});
+document.querySelectorAll('.film').forEach(f=>io.observe(f));
+hold.addEventListener('click',()=>{held=!held;document.querySelectorAll('video').forEach(v=>held?v.pause():v.play().catch(()=>{}));
+  hold.setAttribute('aria-label',held?'Start the machine':'Pause the machine');hold.querySelector('path').setAttribute('d',held?'M3 1l11 7-11 7z':'M3 1h4v14H3zM9 1h4v14H9z')});
+</script>
+</body>
+</html>
