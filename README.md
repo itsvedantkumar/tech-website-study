@@ -27,11 +27,11 @@ These are patterns, not causes: copying one does not make a page good. An AI mod
 |---|---|
 | [docs/findings.md](docs/findings.md) | The findings in plain words |
 | [study/data/tables.md](study/data/tables.md) | Every number |
-| [study/data/labels.csv](study/data/labels.csv) | Field, audience, style and layout of each site |
+| [study/data/labels.csv](study/data/labels.csv) | Field, audience, main picture and layout of each site |
 | [study/specimens](study/specimens) | The sample pages, one HTML file per style |
 | [study](study) | The scripts, and how to run them on your own list |
 
-Not in it: pictures of other companies' sites, and the quality mark of any single site.
+Not in it: pictures of other companies' sites, the quality mark of any single site, and a site-by-site list of styles, which could give that mark away. The findings name examples of most styles, and the tables show the colours of some well-made sites.
 
 ## Open a sample page
 

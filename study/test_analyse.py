@@ -225,6 +225,8 @@ class Analyse(unittest.TestCase):
         examples = [r for r in self.tables["Example palettes, by segment"] if r["Segment"] == "ai"]
         self.assertEqual(len(examples), 5)
         self.assertTrue(all(r["Site"].startswith("d") and r["Text"] == "#111111" for r in examples))
+        # The only fintech site has craft 1: a segment short of well-made sites is not filled up with others.
+        self.assertEqual([r["Site"] for r in self.tables["Example palettes, by segment"] if r["Segment"] == "fintech"], [])
 
     def test_sections_order(self):
         row = self.row("Section order", Section="closing-cta")
@@ -234,9 +236,18 @@ class Analyse(unittest.TestCase):
         with open(self.data / "out" / "labels.csv", newline="") as file:
             rows = list(csv.DictReader(file))
         self.assertEqual(list(rows[0]), ["domain", "group", "segment", "audience", "mode", "hero_visual", "hero_layout",
-                                         "style", "nav_style", "motion_character"])
+                                         "nav_style", "motion_character"])
         self.assertEqual(len(rows), 60)
         self.assertEqual(next(r for r in rows if r["domain"] == "s0.com")["segment"], "fintech")
+
+    def test_labels_csv_does_not_name_the_style_of_a_site(self):
+        published = Path(__file__).parent / "data" / "labels.csv"
+        for path in (self.data / "out" / "labels.csv", published):
+            with self.subTest(path=path), open(path, newline="") as file:
+                rows = list(csv.DictReader(file))
+                self.assertTrue(rows)
+                self.assertNotIn("style", rows[0])
+                self.assertEqual([row["domain"] for row in rows if "corporate-enterprise" in row.values()], [])
 
     def test_runs_before_the_sites_are_judged(self):
         with tempfile.TemporaryDirectory() as folder:

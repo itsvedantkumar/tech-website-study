@@ -1538,18 +1538,13 @@ Too few sites (under 25): luxury-minimal (23), soft-3d (23), kinetic-type (16), 
 | infrastructure-cloud | newrelic.com | #080f11 | #f1f0e4 #a3e5e5 #000000 | #080f11 |  | #232929 | #1ce783 | #a3e5e5 #ff7f4d |
 | other | genomines.com | #efebe1 | #373735 #cec5b0 | #373735 | #656460 | #c1beb6 | #d4ff8f |  |
 | other | cula.tech | #fcfdfe |  | #0d2039 | #475569 | #475569 | #0d2039 |  |
-| other | handle.com | #ffffff | #252c56 #f5f5f0 | #252c56 | #5b628c | #dee2e6 | #252c56 | #5b628c #464c6f #0f4cb4 |
-| other | automattic.com | #ffffff |  | #222222 |  | #000000 | #3399cc |  |
-| other | curri.com | #f4f4f4 | #ffffff #ededed | #1c1c1c | #737c7a | #ededed | #1c1c1c | #039f73 |
 | education | rhetorich.ai | #ffffff | #e2e8e6 #052e22 #12382d | #000000 | #324c44 |  | #bef4be | #12382d #547f73 |
 | education | tryplayground.com | #ffffff | #e4e3e1 #d6d3d1 #f2f4f7 | #1c1917 | #6a7074 | #ececec | #1f5cf7 |  |
 | education | skill-lync.com | #050506 | #0b0c0e | #f4f4f5 | #a3a3ad | #19191a | #f4f4f5 |  |
-| education | guild.com | #fcfbf7 | #f8f4ed #120b04 #366445 | #1c1917 | #44403c | #d4d4d4 | #170b01 | #366445 #c65205 |
-| education | mybrightwheel.com | #ffffff | #1e2549 #6476ff #5463d6 | #18181d | #333333 | #ebeff4 | #f7f9ff | #1e2549 #6476ff #5463d6 |
 | crypto-web3 | altiuslabs.xyz | #190501 | #feeae6 #f7f6ff #340a01 | #feeae6 |  | #fa5838 | #fa5838 | #340a01 #951c04 #fcac9c |
 | crypto-web3 | cantor8.io | #044ab3 | #151515 #ffffff #ebf1f9 | #ffffff | #a7c0e4 | #505050 | #044ab3 | #2863bc #a7c0e4 |
 | crypto-web3 | top.co | #fffdf9 | #14161f #f7f5ef #20222a | #14161f |  | #292b33 | #14161f | #3480f1 |
 | crypto-web3 | tars.pro | #ffffff | #000000 | #000000 | #6e6e6e | #cccccc | #232323 |  |
 | crypto-web3 | metamask.com | #f5f5f5 | #ffffff #0a0a0a | #0a0a0a | #6c6c6c | #e9edf6 | #0a0a0a | #ffc0a5 #e3ff89 #73a6ff |
 
-The five highest-craft sites of each segment; at most three surfaces and further accents.
+Up to five well-made sites of each segment; at most three surfaces and further accents.

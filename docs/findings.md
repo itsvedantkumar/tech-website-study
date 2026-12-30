@@ -84,9 +84,7 @@ Examples: [stripe.com](https://stripe.com), [plaid.com](https://plaid.com), [tal
 
 ![A headline beside a photo of an office worker, with badges below](images/styles/corporate-enterprise.jpg)
 
-A smiling person, a headline beside them, a bright button and award badges. It is 23% of big companies, 47% of weak sites, and none of the well-made ones.
-
-No examples here: it is the look to avoid, not a list of companies to point at.
+A smiling person, a headline beside them, a bright button and award badges. Used by 23% of big companies and 47% of weak sites. In this one reading it was not found among the sites marked well made. No examples are given.
 
 ### swiss-grid
 

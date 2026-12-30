@@ -143,7 +143,8 @@ JUDGED = [
     ("Audience", "audience"), ("Segment", "segment"), ("Navbar style", "nav_style"),
     ("Motion character", "motion_character"),
 ]
-LABELS = ["domain", "group", "segment", "audience", "mode", "hero_visual", "hero_layout", "style", "nav_style",
+# Not the style: one style has no well-made site, so a site's style can give away its quality mark.
+LABELS = ["domain", "group", "segment", "audience", "mode", "hero_visual", "hero_layout", "nav_style",
           "motion_character"]
 # Upper end of each accent hue family in OKLCH degrees; past the last one it is pink again.
 HUE_ENDS = [(10, "pink"), (40, "red"), (75, "orange"), (115, "yellow"), (165, "green"), (215, "teal"), (275, "blue"),
@@ -508,7 +509,8 @@ def example_palettes(segments):
 
     rows = []
     for segment, sites in segments.items():
-        known = [site for site in sites if site["judged"].get("craft") is not None
+        # Well-made sites only: filling up a short segment would name sites that are not.
+        known = [site for site in sites if (site["judged"].get("craft") or 0) >= 3
                  and colour(site, GROUND) and colour(site, ACCENT)]
         # Equal craft is ordered by a hash of the address, as on the sheets, so no first letter is favoured.
         for site in sorted(known, key=lambda s: (-s["judged"]["craft"], sha1(s["domain"].encode()).hexdigest()))[:5]:
@@ -598,7 +600,7 @@ def report(sites, missing, limit):
     add("Palette, by audience", shares(PALETTE, big_audiences), few_audiences)
     add("Palette, by style", shares(PALETTE, big_styles), few_styles)
     add("Example palettes, by segment", example_palettes(segments),
-        "\nThe five highest-craft sites of each segment; at most three surfaces and further accents.\n")
+        "\nUp to five well-made sites of each segment; at most three surfaces and further accents.\n")
     return "\n".join(out)
 
 
