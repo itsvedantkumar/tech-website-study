@@ -1,6 +1,6 @@
 # The study
 
-Scripts behind [the findings](../docs/findings.md): 1,000 technology home pages listed, 867 captured and labelled. Results are in `data/`: `tables.md` holds every number, `labels.csv` the labels of each site.
+Scripts behind [the findings](../docs/findings.md): 1,000 technology home pages listed, 867 captured and labelled. Results are in `data/`: `tables.md` holds every number, `labels.csv` the labels of each site except its style and quality mark.
 
 ## Run it
 
@@ -11,7 +11,7 @@ Set up once from the repo root with `npm ci` and `npx playwright install chromiu
 | 1 | `node study/build-list.mjs --data DATA` | Collects the sites from the sources below into `sites.csv`, one row per domain, and notes what it dropped in `left-out.csv`. Reads an optional `forbes.csv` (`name,list,url`), typed by hand. |
 | 2 | `node study/capture.mjs --data DATA` | Opens each home page at 1440 and 390 px and with reduced motion. Writes pictures to `shots/`, measurements to `facts/` and failures to `capture-failures.csv`. Can be stopped and started again; `--retry-failed` tries the failures once more. |
 | 3 | judging, by hand or by a model | Writes `judged.jsonl`, described below. |
-| 4 | `python3 study/analyse.py --data DATA` | Joins facts and labels into `study/data/tables.md` and `study/data/labels.csv`. Groups under 25 sites are marked "too few". |
+| 4 | `python3 study/analyse.py --data DATA` | Joins facts and labels into `study/data/tables.md`, and writes the labels of each site, without style and craft, to `study/data/labels.csv`. Groups under 25 sites are marked "too few". |
 | 5 | `node study/sheet.mjs --data DATA` | Puts the 12 best-crafted sites of each style, and the parts of pages, side by side in `sheets/`. |
 | 6 | `node study/gallery.mjs --data DATA` | Writes `gallery.html`: every site as a thumbnail, with filters. |
 
